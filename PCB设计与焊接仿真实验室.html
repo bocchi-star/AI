@@ -1,0 +1,3771 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D 电路板设计与焊接仿真实验室</title>
+<meta name="description" content="零基础也能上手的电子实操仿真：认识元件、拖动布线、按住焊盘体验真实焊接手感，接反、虚焊、连锡、短路起火都有真实后果，还能练一遍灭火四步。浏览器打开即用。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="3D 电路板设计与焊接仿真实验室">
+<meta property="og:description" content="不用买板子买烙铁：在网页里认元件、布铜箔、练焊接，焊坏了会冒烟起火，灭火器也得按顺序用。">
+<meta name="theme-color" content="#0d1012">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316191c'/%3E%3Crect x='9' y='9' width='14' height='14' rx='2' fill='%231f6b46'/%3E%3Ccircle cx='13' cy='16' r='2' fill='%23ffb340'/%3E%3Ccircle cx='19' cy='16' r='2' fill='%23ffb340'/%3E%3Cpath d='M4 16h5M23 16h5' stroke='%23c8813f' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#0d1012;
+  --panel:#15191c;
+  --panel-2:#1b2024;
+  --panel-3:#21272c;
+  --line:#282f35;
+  --line-2:#333c43;
+  --txt:#e1e7eb;
+  --dim:#8b979f;
+  --dim-2:#66727a;
+  --amber:#ffb340;
+  --amber-dim:#8a6021;
+  --ok:#46c79c;
+  --bad:#ff5f56;
+  --copper:#c8813f;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Consolas,'Courier New',monospace;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg);color:var(--txt);
+  font-family:'Noto Sans SC',system-ui,-apple-system,'Microsoft YaHei',sans-serif;
+  font-size:13px;line-height:1.55;overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit;font-size:inherit;color:inherit;background:none;border:none;cursor:pointer}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#2c343a;border-radius:4px;border:2px solid var(--panel)}
+::-webkit-scrollbar-thumb:hover{background:#3a444b}
+
+/* ===================== 布局骨架 ===================== */
+.app{
+  display:grid;
+  grid-template-columns:270px minmax(0,1fr) 320px;
+  grid-template-rows:54px minmax(0,1fr) 68px;
+  height:100vh;height:100dvh;
+}
+
+/* ===================== 顶栏 ===================== */
+header{
+  grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel);
+  position:relative;z-index:30;
+}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.brand svg{flex:none}
+.brand h1{
+  margin:0;font-size:14px;font-weight:700;letter-spacing:.4px;white-space:nowrap;
+}
+.brand p{
+  margin:0;font-size:10.5px;color:var(--dim-2);letter-spacing:1.4px;
+  font-family:var(--mono);text-transform:uppercase;
+}
+.hdr-right{display:flex;align-items:center;gap:10px}
+.seg{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:2px;gap:2px}
+.seg button{
+  padding:5px 11px;border-radius:5px;color:var(--dim);font-size:12px;
+  transition:background .15s,color .15s;white-space:nowrap;
+}
+.seg button:hover{color:var(--txt);background:#232a2f}
+.seg button.on{background:#2d363d;color:var(--amber);box-shadow:inset 0 0 0 1px #3c474f}
+.icon-btn{
+  width:32px;height:32px;display:grid;place-items:center;border-radius:6px;
+  border:1px solid var(--line);background:var(--panel-2);color:var(--dim);
+  transition:color .15s,border-color .15s;
+}
+.icon-btn:hover{color:var(--txt);border-color:var(--line-2)}
+.icon-btn.off{color:var(--dim-2);opacity:.6}
+.icon-btn.on{border-color:var(--amber);color:var(--amber);background:#2a2214}
+
+/* ===================== 侧栏通用 ===================== */
+aside{
+  background:var(--panel);overflow-y:auto;overflow-x:hidden;
+  display:flex;flex-direction:column;
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),rgba(0,0,0,.15));
+  mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),rgba(0,0,0,.15));
+}
+aside.left{border-right:1px solid var(--line)}
+aside.right{border-left:1px solid var(--line)}
+.sec{padding:11px 13px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:none}
+.sec-h{
+  display:flex;align-items:center;gap:8px;margin-bottom:10px;
+  font-size:11px;letter-spacing:1.2px;color:var(--dim);font-weight:500;
+}
+.sec-h span{
+  font-family:var(--mono);font-size:10px;color:var(--amber);opacity:.75;
+  border:1px solid var(--amber-dim);border-radius:3px;padding:0 3px;line-height:14px;
+}
+.sec-h::after{content:"";flex:1;height:1px;background:var(--line);margin-left:2px}
+
+/* ===================== 关卡列表 ===================== */
+.levels{display:flex;flex-direction:column;gap:3px}
+.lv{
+  display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:6px;
+  border:1px solid transparent;text-align:left;width:100%;
+  transition:background .15s,border-color .15s;color:var(--dim);
+}
+.lv:hover{background:var(--panel-2);color:var(--txt)}
+.lv.on{background:#20262b;border-color:var(--line-2);color:var(--txt)}
+.lv .no{
+  font-family:var(--mono);font-size:10px;width:18px;height:18px;flex:none;
+  display:grid;place-items:center;border-radius:4px;background:#262d33;color:var(--dim);
+}
+.lv.on .no{background:var(--amber);color:#20160a;font-weight:700}
+.lv.done .no{background:#1d3830;color:var(--ok);border:1px solid #27584a}
+.lv .nm{font-size:12.5px;line-height:1.3}
+.lv .sub{font-size:10.5px;color:var(--dim-2);line-height:1.3;margin-top:1px}
+
+/* ===================== 元件库 ===================== */
+.lib{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.lib-item{
+  display:flex;align-items:center;gap:6px;padding:7px 8px;border-radius:6px;
+  border:1px solid var(--line);background:var(--panel-2);text-align:left;
+  transition:border-color .15s,background .15s,transform .12s;
+}
+.lib-item:hover{border-color:var(--line-2);background:#232a2f}
+.lib-item:active{transform:scale(.98)}
+.lib-item.on{border-color:var(--amber);background:#2a2214;box-shadow:0 0 0 1px rgba(255,179,64,.25)}
+.lib-item svg{flex:none;color:var(--dim)}
+.lib-item.on svg{color:var(--amber)}
+.lib-item span{font-size:11.5px;color:var(--txt);white-space:nowrap}
+.lib-item small{display:inline;margin-left:4px;font-size:8.5px;color:var(--dim-2);font-family:var(--mono);letter-spacing:.2px;vertical-align:1px}
+.lib-item svg{width:15px;height:15px;flex:0 0 15px}
+
+/* ===================== 工具组 ===================== */
+.tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.tool{padding:7px 6px;gap:5px}
+.tool span{font-size:11px}
+.tool{
+  display:flex;align-items:center;gap:7px;padding:8px;border-radius:6px;
+  border:1px solid var(--line);background:var(--panel-2);
+  transition:border-color .15s,background .15s;
+}
+.tool svg{flex:none;color:var(--dim)}
+.tool span{font-size:12px;white-space:nowrap}
+.tool:hover{border-color:var(--line-2)}
+.tool.on{border-color:var(--amber);background:#2a2214}
+.tool.on svg{color:var(--amber)}
+
+.note{
+  padding:12px 14px;font-size:11.5px;color:var(--dim);line-height:1.7;
+  border-top:1px solid var(--line);margin-top:auto;background:#121619;
+}
+.note b{color:var(--txt);font-weight:500}
+.note kbd{
+  font-family:var(--mono);font-size:10px;background:#242b31;border:1px solid #333c43;
+  border-bottom-width:2px;border-radius:3px;padding:0 3px;color:#cfd8de;
+}
+
+/* ===================== 3D 舞台 ===================== */
+.stage{position:relative;overflow:hidden;background:#0a0c0e;min-width:0}
+#scene{display:block;width:100%;height:100%;touch-action:none}
+.grain{
+  position:absolute;inset:0;pointer-events:none;z-index:2;opacity:.5;
+  background-image:radial-gradient(circle at 50% 0%,rgba(255,190,110,.06),transparent 60%),
+                   radial-gradient(circle at 80% 90%,rgba(80,160,200,.05),transparent 55%);
+}
+
+.stage-hint{
+  position:absolute;left:16px;bottom:12px;z-index:4;font-family:var(--mono);
+  font-size:10px;letter-spacing:.3px;color:var(--dim);opacity:.72;
+  pointer-events:none;user-select:none;white-space:nowrap;
+}
+.stage-hint kbd{font-size:9.5px;padding:0 4px;margin:0 2px}
+.hud{
+  position:absolute;left:16px;top:14px;z-index:5;width:min(340px,calc(100% - 32px));
+  background:rgba(16,20,23,.86);border:1px solid #2b333a;border-radius:9px;
+  padding:10px 13px 11px;backdrop-filter:blur(8px);
+  box-shadow:0 10px 28px rgba(0,0,0,.45);
+}
+.hud .k{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:1.4px;color:var(--amber);
+  text-transform:uppercase;
+}
+.hud strong{display:block;font-size:13px;font-weight:500;margin-top:3px;line-height:1.5}
+.hud-bar{height:2px;background:#2b333a;border-radius:2px;margin:9px 0 8px;overflow:hidden}
+.hud-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--amber-dim),var(--amber));border-radius:2px;transition:width .45s ease}
+.hud-hint{font-size:11.5px;color:var(--dim);line-height:1.6}
+.hud-hint em{color:#c9d3da;font-style:normal;border-bottom:1px dashed #4a565f}
+
+/* 焊接仪表 */
+.gauges{
+  position:absolute;left:16px;bottom:16px;z-index:5;display:none;gap:16px;
+  background:rgba(16,20,23,.88);border:1px solid #2b333a;border-radius:9px;padding:9px 13px;
+  backdrop-filter:blur(8px);
+}
+.gauges.on{display:flex}
+.gauge{min-width:74px}
+.gauge .lb{font-family:var(--mono);font-size:9.5px;letter-spacing:1px;color:var(--dim-2);margin-bottom:4px}
+.gauge .val{font-family:var(--mono);font-size:15px;color:var(--txt);line-height:1;font-variant-numeric:tabular-nums}
+.gauge .val small{font-size:10px;color:var(--dim)}
+.gauge .bar{height:3px;background:#2b333a;border-radius:2px;margin-top:5px;overflow:hidden;width:74px}
+.gauge .bar i{display:block;height:100%;width:0;transition:width .1s linear}
+.g-hot i{background:linear-gradient(90deg,#c9822a,#ff6a3d)}
+.g-tin i{background:linear-gradient(90deg,#7f8b93,#dbe3e8)}
+
+/* 提示气泡 */
+.toasts{position:absolute;right:16px;top:16px;z-index:20;display:flex;flex-direction:column;gap:7px;align-items:flex-end;pointer-events:none;width:min(360px,72%)}
+.toast{
+  background:rgba(24,29,33,.96);border:1px solid #38424a;border-left:3px solid var(--amber);
+  border-radius:6px;padding:8px 13px;font-size:12px;color:#dfe6ea;
+  box-shadow:0 8px 22px rgba(0,0,0,.4);animation:tin .3s ease;
+  max-width:100%;
+}
+.toast.ok{border-left-color:var(--ok)}
+.toast.bad{border-left-color:var(--bad)}
+@keyframes tin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+
+/* 覆盖层：错误 / 完成 */
+.overlay{
+  position:absolute;inset:0;z-index:25;display:none;align-items:center;justify-content:center;
+  background:rgba(8,10,12,.62);backdrop-filter:blur(3px);padding:20px;
+}
+.overlay.on{display:flex}
+.card{
+  width:min(430px,100%);background:#171b1f;border:1px solid #3a444c;border-radius:11px;
+  padding:20px 21px;box-shadow:0 24px 60px rgba(0,0,0,.6);animation:cin .28s ease;
+}
+@keyframes cin{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.card .tag{
+  display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10px;
+  letter-spacing:1.6px;padding:2px 7px;border-radius:3px;margin-bottom:11px;
+}
+.card.danger{border-color:#5a2d29;box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 0 1px rgba(255,95,86,.12)}
+.card.danger .tag{background:#3a1d1a;color:#ff8d85}
+.card.win .tag{background:#17352c;color:var(--ok)}
+.card h3{margin:0 0 6px;font-size:17px;font-weight:700;letter-spacing:.2px}
+.card h3 em{font-style:normal;color:var(--amber)}
+.card .lede{margin:0 0 14px;font-size:12.5px;color:var(--dim);line-height:1.65}
+.card dl{margin:0 0 15px;display:grid;gap:9px}
+.card dt{font-size:10.5px;letter-spacing:1px;color:var(--dim-2);font-family:var(--mono);margin-bottom:1px}
+.card dd{margin:0;font-size:12.5px;color:#d3dbe1;line-height:1.6}
+.card .row{display:flex;gap:9px;margin-top:4px}
+.card .row button{flex:1}
+
+/* ===================== 右侧详情 ===================== */
+.goal h2{margin:0 0 5px;font-size:14.5px;font-weight:700;letter-spacing:.2px}
+.goal p{margin:0;font-size:12px;color:var(--dim);line-height:1.65}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.steps li{
+  display:flex;gap:9px;padding:6px 2px;font-size:12px;color:var(--dim-2);
+  align-items:flex-start;position:relative;transition:color .2s;
+}
+.steps li .dot{
+  width:14px;height:14px;flex:none;margin-top:1px;border-radius:50%;
+  border:1px solid #3c464e;display:grid;place-items:center;
+  font-family:var(--mono);font-size:8.5px;color:var(--dim-2);transition:all .2s;
+}
+.steps li.cur{color:var(--txt)}
+.steps li.cur .dot{border-color:var(--amber);background:rgba(255,179,64,.15);color:var(--amber);box-shadow:0 0 0 3px rgba(255,179,64,.09)}
+.steps li.done{color:#7f8d95}
+.steps li.done .dot{border-color:#2c5a4b;background:#1c3b32;color:var(--ok)}
+.steps li.done .tx{text-decoration:line-through;text-decoration-color:#3c464e}
+.schem{background:#101417;border:1px solid var(--line);border-radius:6px;padding:6px 4px;color:#93a3ad}
+.schem svg{display:block;width:100%;height:auto}
+.know{font-size:12px;color:var(--dim);line-height:1.75}
+.know strong{color:#cfd9e0;font-weight:500;display:block;margin-bottom:3px}
+.know .kv{display:flex;gap:7px;padding:3px 0;border-bottom:1px dashed #232a30}
+.know .kv:last-child{border:none}
+.know .kv b{color:var(--amber);font-weight:500;font-family:var(--mono);font-size:10.5px;flex:none;padding-top:2px}
+.log{flex:1;min-height:90px;display:flex;flex-direction:column}
+.logs{display:flex;flex-direction:column;gap:1px;overflow-y:auto;max-height:190px;font-size:11.5px}
+.logs .li{display:flex;gap:7px;padding:3px 0;color:var(--dim);line-height:1.5}
+.logs .li time{font-family:var(--mono);font-size:10px;color:#4f5a62;flex:none;padding-top:2px}
+.logs .li.ok{color:#8dd8bd}
+.logs .li.bad{color:#ff918a}
+.logs .li.warn{color:#e8c07a}
+.logs .empty{color:#4a555d;font-size:11px}
+
+/* ===================== 底栏 ===================== */
+footer{
+  grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:0 16px;
+  border-top:1px solid var(--line);background:var(--panel);position:relative;z-index:20;
+}
+.temp{display:flex;align-items:center;gap:10px}
+.temp label{font-size:11px;color:var(--dim);letter-spacing:.6px;white-space:nowrap}
+.temp input[type=range]{
+  -webkit-appearance:none;appearance:none;width:132px;height:3px;border-radius:2px;outline:none;
+  background:linear-gradient(90deg,#3a4a56 0%,#c9822a 55%,#ff6a3d 100%);
+}
+.temp input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#e8eef2;
+  border:2px solid #101417;box-shadow:0 0 0 1px #6b7883;cursor:pointer;
+}
+.temp output{
+  font-family:var(--mono);font-size:13px;min-width:56px;color:var(--amber);
+  font-variant-numeric:tabular-nums;
+}
+.status{font-size:11.5px;color:var(--dim-2);font-family:var(--mono);letter-spacing:.3px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acts{display:flex;align-items:center;gap:7px}
+button.ghost{
+  padding:7px 13px;border-radius:6px;border:1px solid var(--line-2);background:var(--panel-2);
+  color:#c6d0d7;font-size:12px;transition:background .15s,border-color .15s,color .15s;
+}
+button.ghost:hover{background:#252d33;border-color:#46525b;color:#fff}
+button.ghost:active{transform:translateY(1px)}
+button.primary{
+  padding:8px 18px;border-radius:6px;background:var(--amber);color:#231604;font-weight:700;
+  font-size:12.5px;letter-spacing:.4px;transition:filter .15s,transform .1s;
+  box-shadow:0 2px 12px rgba(255,179,64,.2);
+}
+button.primary:hover{filter:brightness(1.08)}
+button.primary:active{transform:translateY(1px)}
+button.primary:disabled{background:#3a3527;color:#7d735c;box-shadow:none;cursor:not-allowed}
+.card .row .primary{flex:1}
+
+/* 引导高亮（DOM 目标） */
+.guide-dom{position:relative;animation:pulseRing 1.6s ease-in-out infinite}
+@keyframes pulseRing{
+  0%,100%{box-shadow:0 0 0 0 rgba(255,179,64,.55),0 0 0 1px rgba(255,179,64,.7) inset}
+  50%{box-shadow:0 0 0 6px rgba(255,179,64,0),0 0 0 1px rgba(255,179,64,.35) inset}
+}
+
+/* 移动端抽屉按钮 */
+.drawer-btn{display:none}
+#btnPanels{display:none}
+@media (max-width:1080px){
+  #btnPanels{display:grid}
+}
+
+/* ===================== 响应式 ===================== */
+@media (max-width:1240px){
+  .app{grid-template-columns:250px minmax(0,1fr) 286px}
+  .lib{grid-template-columns:1fr 1fr}
+  .tools{grid-template-columns:1fr 1fr}
+}
+@media (max-width:1080px){
+  .app{grid-template-columns:250px minmax(0,1fr);grid-template-rows:54px minmax(0,1fr) 68px}
+  aside.right{
+    position:fixed;right:0;top:54px;bottom:68px;width:300px;z-index:28;
+    display:none;box-shadow:-16px 0 40px rgba(0,0,0,.5);
+  }
+  aside.right.open{display:flex}
+  .drawer-btn{display:grid}
+}
+.mobile-tip{
+  position:absolute;left:12px;right:12px;bottom:12px;z-index:26;display:none;
+  align-items:center;gap:8px;padding:8px 10px;border-radius:8px;
+  background:rgba(24,20,12,.94);border:1px solid #4a3a1c;
+  font-size:11.5px;line-height:1.5;color:#e8dcc4;
+  box-shadow:0 10px 24px rgba(0,0,0,.5);
+}
+.mobile-tip b{color:var(--amber);font-weight:600}
+.mobile-tip button{
+  flex:none;background:transparent;border:1px solid #4a3a1c;color:#c9bda6;
+  border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;
+}
+.mobile-tip button:hover{color:#fff;border-color:#6b5527}
+body.tip-off .mobile-tip{display:none!important}
+@media (max-width:820px){
+  .stage-hint{display:none}
+  .mobile-tip{display:flex}
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:54px minmax(0,1fr) 94px}
+  aside.left{
+    position:fixed;left:0;top:54px;bottom:60px;width:262px;z-index:29;
+    display:none;box-shadow:16px 0 40px rgba(0,0,0,.5);
+  }
+  aside.left.open{display:flex}
+  .brand p{display:none}
+  .brand h1{font-size:12.5px}
+  .seg button{padding:5px 7px;font-size:11px}
+  .hud{left:10px;right:10px;top:10px;width:auto;padding:9px 11px}
+  .hud strong{font-size:12.5px}
+  footer{gap:8px;padding:0 10px 34px;flex-wrap:nowrap;overflow-x:auto;align-items:flex-start}
+  .foot-inner{padding-top:8px}
+  .temp input[type=range]{width:76px}
+  .status{display:none}
+  .acts{gap:5px}
+  .acts button{white-space:nowrap;flex:0 0 auto}
+  button.ghost{padding:6px 9px;font-size:11.5px}
+  button.primary{padding:7px 12px;font-size:12px}
+  .gauges{left:10px;bottom:10px;gap:10px;padding:7px 10px}
+  .gauge{min-width:58px}
+  .gauge .bar{width:58px}
+}
+@media (max-width:820px){
+  .emg{top:96px;right:10px;width:210px;padding:9px 10px}
+  .emg-tip{font-size:10.5px}
+  .ta{right:10px;bottom:50px;width:min(260px,calc(100% - 24px));padding:8px 10px}
+  .ta-msg{font-size:11.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001s!important;transition-duration:.001s!important}
+}
+
+/* ===================== 小助教 / 应急处置 / 错题本 ===================== */
+.ta{
+  position:absolute;right:16px;bottom:16px;z-index:22;display:flex;gap:9px;width:min(336px,calc(100% - 32px));
+  background:rgba(20,25,29,.95);border:1px solid #35414a;border-radius:10px;padding:9px 12px 10px 10px;
+  box-shadow:0 12px 30px rgba(0,0,0,.5);backdrop-filter:blur(8px);
+}
+.ta[hidden]{display:none}
+.ta.pop{animation:taIn .3s ease}
+@keyframes taIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.ta-av{
+  width:30px;height:30px;flex:none;border-radius:8px;background:linear-gradient(160deg,#2d3b45,#171e23);
+  border:1px solid #3d4a54;display:grid;place-items:center;color:var(--amber);
+  font-size:12px;font-weight:700;letter-spacing:.5px;
+}
+.ta-nm{font-family:var(--mono);font-size:9.5px;letter-spacing:1.3px;color:var(--dim-2);margin-bottom:2px}
+.ta-body{flex:1;min-width:0}
+.ta-msg{font-size:12px;color:#d6dfe5;line-height:1.62;overflow-wrap:anywhere}
+.ta.bad{border-color:#5a2d29}
+.ta.bad .ta-av{color:#ff8d85;border-color:#5a2d29}
+.ta-x{position:absolute;right:4px;top:1px;color:#5c6a73;font-size:14px;line-height:1;padding:2px 5px;border-radius:4px}
+.ta-x:hover{color:#cfd8de;background:#242b31}
+
+.emg{
+  position:absolute;right:16px;top:14px;z-index:23;width:262px;
+  background:rgba(26,16,14,.95);border:1px solid #5a2d29;border-radius:9px;
+  padding:11px 13px;box-shadow:0 14px 34px rgba(0,0,0,.55);backdrop-filter:blur(8px);
+}
+.emg[hidden]{display:none}
+.emg-h{font-family:var(--mono);font-size:10px;letter-spacing:1.6px;color:#ff8d85;margin-bottom:9px}
+.emg ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.emg li{display:flex;gap:7px;align-items:center;font-size:11.5px;color:#a89b98;line-height:1.4}
+.emg li i{width:13px;height:13px;border-radius:50%;border:1px solid #5a4744;flex:none;display:grid;place-items:center;font-size:8px;font-style:normal}
+.emg li.cur{color:#ffe6c9}
+.emg li.cur i{border-color:var(--amber);box-shadow:0 0 0 3px rgba(255,179,64,.12)}
+.emg li.ok{color:#8dd8bd}
+.emg li.ok i{border-color:#2c5a4b;background:#1c3b32;color:#46c79c}
+.emg li.ok i::after{content:"\2713"}
+.emg-tip{margin-top:9px;font-size:11px;color:#c9b7b2;line-height:1.55;border-top:1px dashed #4a3230;padding-top:8px}
+
+button.ghost.cut{border-color:#4a3330;color:#e0a59f}
+button.ghost.cut.alarm{
+  border-color:#ff5f56;color:#fff;background:#7a211c;
+  animation:alarmPulse 1.1s ease-in-out infinite;
+}
+@keyframes alarmPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,95,86,.55)}50%{box-shadow:0 0 0 7px rgba(255,95,86,0)}}
+button.ghost:disabled{opacity:.42;cursor:not-allowed;animation:none}
+
+.card .joke{
+  margin:0 0 13px;font-size:11.5px;color:#94a1a9;background:#12171a;
+  border-left:2px solid #3b464e;border-radius:0 5px 5px 0;padding:7px 10px;line-height:1.65;
+}
+.card .joke b{color:#b9c6ce;font-weight:500}
+body.teach .joke{display:none}
+body.teach .ta{display:none}
+
+.quiz{margin:0 0 14px;border-top:1px dashed #2c353c;padding-top:11px}
+.quiz .q{font-size:12.5px;color:#dbe3e8;margin-bottom:7px;line-height:1.6}
+.quiz .opt{
+  display:block;width:100%;text-align:left;padding:6px 9px;border:1px solid #2f3941;
+  border-radius:5px;font-size:12px;color:#c3ced5;margin-bottom:5px;transition:.15s;
+}
+.quiz .opt:hover{border-color:#46525b;background:#1e2529}
+.quiz .opt.right{border-color:#2c5a4b;background:#16291f;color:#9fe3c8}
+.quiz .opt.wrong{border-color:#5a2d29;background:#2a1a18;color:#ff9d95}
+.quiz .why{font-size:11.5px;color:#8b979f;line-height:1.6;margin-top:6px}
+
+.score{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:0 0 13px}
+.score div{background:#12171a;border:1px solid #262e34;border-radius:6px;padding:6px 8px}
+.score span{display:block;font-size:10px;color:var(--dim-2);font-family:var(--mono);letter-spacing:.8px}
+.score b{font-size:15px;color:var(--txt);font-weight:500;font-variant-numeric:tabular-nums}
+.score b small{font-size:10px;color:var(--dim)}
+.medal{
+  display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:#ffd479;
+  border:1px solid #5a4a22;background:#2a2113;border-radius:4px;padding:2px 8px;margin-bottom:10px;
+}
+
+.mist{display:flex;flex-direction:column;gap:5px}
+.mist .m{
+  display:flex;align-items:center;gap:7px;font-size:11.5px;color:#a9b5bc;
+  background:#12171a;border:1px solid #232b31;border-radius:5px;padding:5px 7px;
+}
+.mist .m b{color:#e2a35a;font-weight:500;font-family:var(--mono);font-size:10.5px;flex:none}
+.mist .m span{flex:1;line-height:1.4}
+.mist .m i{font-style:normal;font-family:var(--mono);font-size:10px;color:#6b7883}
+.mist .empty{font-size:11px;color:#4a555d}
+.mist .rank{font-size:11px;color:#d8a05f;margin-bottom:3px}
+
+.fatal{
+  display:grid;place-items:center;height:100vh;text-align:center;color:#8b979f;
+  font-size:14px;line-height:1.9;padding:30px;
+}
+.fatal b{color:#ffb340;display:block;font-size:17px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1" y="1" width="30" height="30" rx="7" fill="#1b2024" stroke="#333c43"/>
+        <rect x="9" y="9" width="14" height="14" rx="2" fill="#1f6b46"/>
+        <circle cx="12.6" cy="16" r="1.9" fill="#ffb340"/>
+        <circle cx="19.4" cy="16" r="1.9" fill="#ffb340"/>
+        <path d="M4.5 16h4.2M23.3 16h4.2" stroke="#c8813f" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M13 13h6M13 19h6" stroke="#2b8f61" stroke-width="1.2"/>
+      </svg>
+      <div>
+        <h1>PCB 设计与焊接仿真实验室</h1>
+        <p>ELECTRONICS BENCH · VIRTUAL PRACTICE</p>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <div class="seg" id="viewSeg">
+        <button data-view="bench" class="on">工位视角</button>
+        <button data-view="close">焊接近景</button>
+        <button data-view="top">俯视</button>
+      </div>
+      <button class="icon-btn" id="btnPanels" title="展开/收起侧栏" aria-label="展开侧栏">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+      </button>
+      <button class="icon-btn" id="btnSound" title="音效开关" aria-label="音效">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>
+      </button>
+      <button class="icon-btn" id="btnTeach" title="纯教学模式：关闭所有趣味吐槽" aria-label="纯教学模式">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H3z"/><path d="M16 8h3a2 2 0 0 1 2 2v9"/><path d="M7 9h5M7 13h5"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <aside class="left" id="leftPanel">
+    <section class="sec">
+      <div class="sec-h"><span>01</span>实验关卡</div>
+      <div class="levels" id="levelList"></div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><span>02</span>元件库</div>
+      <div class="lib" id="libGrid"></div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><span>03</span>工具</div>
+      <div class="tools" id="toolRow"></div>
+    </section>
+    <div class="note" style="display:none"></div>
+  </aside>
+
+  <main class="stage" id="stage">
+    <canvas id="scene"></canvas>
+    <div class="grain"></div>
+
+    <div class="mobile-tip" id="mobileTip">
+      <span>屏幕有点小：<b>横过来</b>看更清楚，用电脑打开体验最好。</span>
+      <button id="tipOff">知道了</button>
+    </div>
+    <div class="stage-hint">左键拖拽旋转 · 滚轮缩放 · 右键平移 · <kbd>R</kbd> 旋转选中元件</div>
+
+    <div class="hud">
+      <div class="k" id="hudK">STEP 01 / 05</div>
+      <strong id="hudStep">欢迎来到虚拟电子工位</strong>
+      <div class="hud-bar"><i id="hudProg"></i></div>
+      <div class="hud-hint" id="hudHint">先选择一个关卡开始。</div>
+    </div>
+
+    <div class="gauges" id="gauges">
+      <div class="gauge">
+        <div class="lb">烙铁温度</div>
+        <div class="val" id="gTemp">300<small>℃</small></div>
+        <div class="bar g-hot"><i id="gTempBar" style="width:25%"></i></div>
+      </div>
+      <div class="gauge">
+        <div class="lb">加热进度</div>
+        <div class="val" id="gHeat">0<small>%</small></div>
+        <div class="bar g-hot"><i id="gHeatBar"></i></div>
+      </div>
+      <div class="gauge">
+        <div class="lb">焊锡量</div>
+        <div class="val" id="gTin">0.0<small>mm³</small></div>
+        <div class="bar g-tin"><i id="gTinBar"></i></div>
+      </div>
+    </div>
+
+    <div class="toasts" id="toasts"></div>
+
+    <div class="emg" id="emgPanel" hidden>
+      <div class="emg-h">EMERGENCY · 应急处置</div>
+      <ol id="emgSteps">
+        <li data-k="cut"><i></i><span>切断电源</span></li>
+        <li data-k="pin"><i></i><span>拔掉灭火器保险销</span></li>
+        <li data-k="aim"><i></i><span>喷嘴对准火焰根部</span></li>
+        <li data-k="spray"><i></i><span>按住压把左右扫射</span></li>
+      </ol>
+      <div class="emg-tip" id="emgTip"></div>
+    </div>
+
+    <div class="ta" id="taBubble" hidden>
+      <div class="ta-av">助</div>
+      <div class="ta-body">
+        <div class="ta-nm">SIDEKICK · 小助教</div>
+        <div class="ta-msg" id="taMsg"></div>
+      </div>
+      <button class="ta-x" id="taHide" aria-label="收起">×</button>
+    </div>
+
+    <div class="overlay" id="overlay"></div>
+  </main>
+
+  <aside class="right" id="rightPanel">
+    <section class="sec goal">
+      <div class="sec-h"><span>04</span>本关目标</div>
+      <h2 id="goalTitle">—</h2>
+      <p id="goalText">从左侧选择一个关卡。</p>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><span>05</span>操作步骤</div>
+      <ol class="steps" id="stepList"></ol>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><span>06</span>参考原理图</div>
+      <div class="schem" id="schematic"></div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><span>07</span>知识卡</div>
+      <div class="know" id="knowledge"></div>
+    </section>
+    <section class="sec log">
+      <div class="sec-h"><span>08</span>事件记录</div>
+      <div class="logs" id="logList"></div>
+    </section>
+    <section class="sec">
+      <div class="sec-h"><span>09</span>错题本</div>
+      <div class="mist" id="mistList"><div class="empty">还没有记录，出错后会自动收进来</div></div>
+    </section>
+  </aside>
+
+  <footer>
+    <div class="temp">
+      <label for="tempRange">烙铁温度</label>
+      <input type="range" id="tempRange" min="260" max="420" step="5" value="300">
+      <output id="tempOut">300℃</output>
+    </div>
+    <div class="status" id="statusLine">工具：选择 · 未通电</div>
+    <div class="acts">
+      <button class="ghost" id="btnHint">提示</button>
+      <button class="ghost" id="btnPrev">上一步</button>
+      <button class="ghost" id="btnReset">重置本关</button>
+      <button class="ghost cut" id="btnCut" disabled>断电</button>
+      <button class="primary" id="btnPower">通电测试</button>
+    </div>
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.157.0/build/three.min.js"></script>
+<script>
+/* PART_CORE */
+(function(){
+'use strict';
+if(!window.THREE){
+  document.body.innerHTML = '<div class="fatal"><b>Three.js 未能加载</b>本页面需要联网加载 3D 渲染库（cdn.jsdelivr.net）。<br>请检查网络后刷新页面。</div>';
+  return;
+}
+
+/* ============================================================
+   0. 基础工具
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.prototype.slice.call(document.querySelectorAll(s));
+const clamp = (v,a,b) => Math.min(b,Math.max(a,v));
+const lerp = (a,b,t) => a+(b-a)*t;
+const rnd = (a,b) => a+Math.random()*(b-a);
+const REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const nowS = () => performance.now()/1000;
+
+const BOARD = { w:20, d:13, t:0.55 };
+
+/* ============================================================
+   1. 材质库 —— 每种表面都对应一种真实材料
+   ============================================================ */
+const M = {
+  board: new THREE.MeshStandardMaterial({ color:0x15503a, roughness:0.66, metalness:0.04, envMapIntensity:0.55 }),
+  boardEdge: new THREE.MeshStandardMaterial({ color:0x8e7c4a, roughness:0.82, metalness:0.1 }),
+  pad: new THREE.MeshStandardMaterial({ color:0xdfae5c, metalness:0.78, roughness:0.42, envMapIntensity:1.35 }),
+  hole: new THREE.MeshStandardMaterial({ color:0x0a1610, roughness:0.9 }),
+  trace: new THREE.MeshStandardMaterial({ color:0xc9853c, metalness:0.55, roughness:0.52, envMapIntensity:1.2 }),
+  silk: new THREE.MeshStandardMaterial({ color:0xe7efe9, roughness:0.85 }),
+  leg: new THREE.MeshStandardMaterial({ color:0xcfd6db, metalness:0.8, roughness:0.42, envMapIntensity:1.3 }),
+  ceramic: new THREE.MeshStandardMaterial({ color:0xd9bd91, roughness:0.78, metalness:0 }),
+  blackPlastic: new THREE.MeshStandardMaterial({ color:0x1a1d20, roughness:0.55, metalness:0.05 }),
+  capBody: new THREE.MeshStandardMaterial({ color:0x18222e, roughness:0.4, metalness:0.15 }),
+  white: new THREE.MeshStandardMaterial({ color:0xe9eef1, roughness:0.6 }),
+  bench: new THREE.MeshStandardMaterial({ color:0x232a2c, roughness:0.9, metalness:0.03 }),
+  glass: new THREE.MeshPhysicalMaterial({
+    color:0xff4b39, roughness:0.16, metalness:0, transparent:true, opacity:0.72,
+    clearcoat:1, clearcoatRoughness:0.14, emissive:0xff2c10, emissiveIntensity:0
+  })
+};
+
+/* 焊点材质：好焊点＝光亮、冷焊＝灰暗粗糙 */
+function newJointMat(){
+  return new THREE.MeshStandardMaterial({ color:0xeef3f6, metalness:0.8, roughness:0.26, envMapIntensity:1.5 });
+}
+
+/* ============================================================
+   2. 元件定义（尺寸单位≈厘米，板面 20×13）
+   ============================================================ */
+function cyl(rt,rb,h,mat,seg){ return new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||18), mat); }
+function bx(w,h,d,mat){ return new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat); }
+
+const DEFS = {
+  resistor:{
+    name:'电阻', en:'RES', pitch:2.5, height:1.35,
+    nick:'限流小保安', quip:'我是限流小保安，电流多大我说了算。',
+    pins:[{x:-1.25,z:0,role:'a'},{x:1.25,z:0,role:'b'}],
+    info:{
+      功能:'限制电流大小、分配电压，是最基础的被动元件。',
+      引脚:'无极性，两个引脚可以互换方向。',
+      参数:'本实验使用 220Ω 碳膜电阻，配合 5V 电源点亮 LED。',
+      焊接:'引脚穿孔后轻折固定，烙铁 340℃ 左右，每个焊点 2 秒内完成。'
+    },
+    build(){
+      const g = new THREE.Group();
+      const body = cyl(0.27,0.27,2.1,M.ceramic,20); body.rotation.z = Math.PI/2; body.position.y = 1.02; g.add(body);
+      [[-0.62,0x6d2b1e],[-0.33,0x171717],[0.02,0xa8342a],[0.76,0xc9a227]].forEach(function(b){
+        const ring = cyl(0.283,0.283,0.14,new THREE.MeshStandardMaterial({color:b[1],roughness:0.62}),20);
+        ring.rotation.z = Math.PI/2; ring.position.set(b[0],1.02,0); g.add(ring);
+      });
+      [-1.25,1.25].forEach(function(x){
+        const leg = cyl(0.045,0.045,1.02,M.leg,8); leg.position.set(x,0.51,0); g.add(leg);
+        const arm = cyl(0.045,0.045,0.24,M.leg,8); arm.rotation.z = Math.PI/2; arm.position.set(Math.sign(x)*1.145,1.02,0); g.add(arm);
+      });
+      return g;
+    }
+  },
+  led:{
+    name:'LED', en:'LED', pitch:1.0, height:1.1,
+    nick:'单向小灯珠', quip:'我是单向发光的小灯珠，长脚是正极哦。',
+    pins:[{x:-0.5,z:0,role:'a'},{x:0.5,z:0,role:'k'}],
+    info:{
+      功能:'发光二极管，通电后把电能转成光，用来指示电路是否工作。',
+      引脚:'有极性。长脚为正极（阳极），灯体上的平面一侧为负极（阴极）。',
+      参数:'红色 5mm LED，正向压降约 1.9V，工作电流 10–20mA。',
+      焊接:'极性反接不会亮；焊接时间过长会烧坏芯片，单脚不超过 3 秒。'
+    },
+    build(){
+      const g = new THREE.Group();
+      const lens = M.glass.clone();
+      const base = cyl(0.36,0.36,0.38,lens,20); base.position.y = 0.51; g.add(base);
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36,20,12,0,Math.PI*2,0,Math.PI/2), lens);
+      dome.position.y = 0.70; g.add(dome);
+      const dieMat = new THREE.MeshStandardMaterial({ color:0x3a2018, emissive:0xff6a2a, emissiveIntensity:0, roughness:0.4 });
+      const die = bx(0.17,0.1,0.17,dieMat); die.position.y = 0.56; g.add(die);
+      const flat = new THREE.Mesh(new THREE.PlaneGeometry(0.30,0.40),
+        new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.30,roughness:0.2}));
+      flat.position.set(0.352,0.52,0); flat.rotation.y = Math.PI/2; g.add(flat);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map:glowTexture(), color:0xff4a28, transparent:true, opacity:0,
+        blending:THREE.AdditiveBlending, depthWrite:false
+      }));
+      glow.scale.set(2.4,2.4,1); glow.position.y = 0.72; g.add(glow);
+      [['a',-0.5,1.05],['k',0.5,0.92]].forEach(function(p){
+        const leg = cyl(0.045,0.045,p[2],M.leg,8); leg.position.set(p[1],p[2]/2,0); g.add(leg);
+      });
+      g.userData.lens = lens; g.userData.die = dieMat; g.userData.glow = glow.material;
+      return g;
+    }
+  },
+  capacitor:{
+    name:'电解电容', en:'CAP', pitch:1.4, height:1.15,
+    pins:[{x:-0.7,z:0,role:'k'},{x:0.7,z:0,role:'a'}],
+    info:{
+      功能:'储存电荷、滤除电压波动，常用于电源滤波。',
+      引脚:'有极性。长脚为正极，外壳上白色条纹一侧为负极。',
+      参数:'100µF / 16V 铝电解电容。',
+      焊接:'极性接反通电后会鼓包、漏液甚至爆开，安装前务必确认方向。'
+    },
+    build(){
+      const g = new THREE.Group();
+      const body = cyl(0.5,0.5,0.92,M.capBody,22); body.position.y = 0.56; g.add(body);
+      const top = cyl(0.5,0.5,0.06,M.leg,22); top.position.y = 1.05; g.add(top);
+      const vent = bx(0.34,0.02,0.06,M.blackPlastic); vent.position.y = 1.09; g.add(vent);
+      const stripe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.505,0.505,0.9,20,1,true,Math.PI*0.62,Math.PI*0.26),
+        new THREE.MeshStandardMaterial({color:0xdde4e8,roughness:0.6,side:THREE.DoubleSide}));
+      stripe.position.y = 0.56; g.add(stripe);
+      [-0.7,0.7].forEach(function(x){
+        const leg = cyl(0.045,0.045,0.55,M.leg,8); leg.position.set(x,0.27,0); g.add(leg);
+      });
+      return g;
+    }
+  },
+  diode:{
+    name:'二极管', en:'DIO', pitch:2.0, height:0.85,
+    pins:[{x:-1.0,z:0,role:'a'},{x:1.0,z:0,role:'k'}],
+    info:{
+      功能:'只允许电流单向通过，用于整流、防反接保护。',
+      引脚:'有极性。无白色色环的一端为阳极，色环一端为阴极。',
+      参数:'1N4148 小信号开关二极管。',
+      焊接:'方向接反电路不导通；玻璃封装怕高温，焊接不超过 3 秒。'
+    },
+    build(){
+      const g = new THREE.Group();
+      const body = cyl(0.21,0.21,1.5,new THREE.MeshStandardMaterial({color:0x2a2118,roughness:0.35,metalness:0.1}),20);
+      body.rotation.z = Math.PI/2; body.position.y = 0.72; g.add(body);
+      const band = cyl(0.215,0.215,0.16,M.white,20); band.rotation.z = Math.PI/2; band.position.set(0.52,0.72,0); g.add(band);
+      [-1.0,1.0].forEach(function(x){
+        const leg = cyl(0.042,0.042,0.72,M.leg,8); leg.position.set(x,0.36,0); g.add(leg);
+        const arm = cyl(0.042,0.042,0.2,M.leg,8); arm.rotation.z = Math.PI/2; arm.position.set(Math.sign(x)*0.83,0.72,0); g.add(arm);
+      });
+      return g;
+    }
+  },
+  transistor:{
+    name:'三极管', en:'Q', pitch:1.8, height:1.05,
+    pins:[{x:-0.9,z:0,role:'e'},{x:0,z:0,role:'b'},{x:0.9,z:0,role:'c'}],
+    info:{
+      功能:'用小电流控制大电流，是放大与开关电路的核心。',
+      引脚:'三个引脚分别为发射极 E、基极 B、集电极 C，不可互换。',
+      参数:'S8050 NPN 型，TO-92 封装。',
+      焊接:'TO-92 塑封体离板面保持 3mm 左右，避免受热变形。'
+    },
+    build(){
+      const g = new THREE.Group();
+      const body = cyl(0.44,0.44,0.8,M.blackPlastic,16); body.position.y = 0.72; body.scale.z = 0.66; g.add(body);
+      const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.3,0.1),
+        new THREE.MeshStandardMaterial({color:0x8d979e,roughness:0.7}));
+      mark.position.set(0,0.8,0.295); g.add(mark);
+      [-0.9,0,0.9].forEach(function(x){
+        const leg = cyl(0.042,0.042,0.72,M.leg,8); leg.position.set(x,0.36,0); g.add(leg);
+      });
+      return g;
+    }
+  },
+  chip:{
+    name:'芯片 DIP-8', en:'U', pitch:1.0, height:0.9, rows:2,
+    pins:[
+      {x:-1.5,z:-0.95,role:'1'},{x:-0.5,z:-0.95,role:'2'},{x:0.5,z:-0.95,role:'3'},{x:1.5,z:-0.95,role:'4'},
+      {x:1.5,z:0.95,role:'5'},{x:0.5,z:0.95,role:'6'},{x:-0.5,z:0.95,role:'7'},{x:-1.5,z:0.95,role:'8'}
+    ],
+    info:{
+      功能:'把成千上万个晶体管集成在一起，实现运算、存储、控制。',
+      引脚:'8 个引脚按逆时针编号，缺口／圆点一侧为第 1 脚。',
+      参数:'NE555 定时器，DIP-8 直插封装。',
+      焊接:'先焊对角两脚定位，再依次焊完；注意缺口方向不要装反。'
+    },
+    build(){
+      const g = new THREE.Group();
+      const body = bx(2.5,0.42,1.0,M.blackPlastic); body.position.y = 0.44; g.add(body);
+      const notch = cyl(0.14,0.14,0.44,M.hole,14); notch.position.set(-1.02,0.44,0); g.add(notch);
+      const name = new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.26),
+        new THREE.MeshStandardMaterial({map:labelTexture('NE555','#7d858b'),transparent:true,roughness:0.7}));
+      name.rotation.x = -Math.PI/2; name.position.set(0.15,0.655,0); g.add(name);
+      [[-1.5,-1],[ -0.5,-1],[0.5,-1],[1.5,-1],[-1.5,1],[-0.5,1],[0.5,1],[1.5,1]].forEach(function(p){
+        const leg = bx(0.12,0.36,0.5,M.leg); leg.position.set(p[0],0.2,p[1]*0.68); g.add(leg);
+      });
+      return g;
+    }
+  },
+  header:{
+    name:'排针', en:'J', pitch:1.0, height:1.2,
+    pins:[{x:-1.5,z:0,role:'1'},{x:-0.5,z:0,role:'2'},{x:0.5,z:0,role:'3'},{x:1.5,z:0,role:'4'}],
+    info:{
+      功能:'提供对外接口，用来连接杜邦线、模块或电源。',
+      引脚:'4 针单排，各针相互独立。',
+      参数:'2.54mm 间距单排排针。',
+      焊接:'先焊两端固定，再焊中间；塑料底座受热会软化，注意控制时间。'
+    },
+    build(){
+      const g = new THREE.Group();
+      const base = bx(2.9,0.5,0.62,M.blackPlastic); base.position.y = 0.25; g.add(base);
+      [-1.5,-0.5,0.5,1.5].forEach(function(x){
+        const pin = bx(0.16,1.1,0.16,M.pad); pin.position.set(x,0.85,0); g.add(pin);
+        const foot = cyl(0.05,0.05,0.3,M.leg,8); foot.position.set(x,0.12,0); g.add(foot);
+      });
+      return g;
+    }
+  },
+  testpad:{
+    name:'测试焊盘', en:'PAD', pitch:1.0, height:0.1,
+    nick:'空焊盘', quip:'我身上没有元件，专门让你练手感。',
+    pins:[{x:-0.5,z:0,role:'a'},{x:0.5,z:0,role:'b'}],
+    info:{
+      功能:'一块只有两个裸焊盘的练习区，用来在无元件状态下练「加热—送锡—撤离」。',
+      引脚:'两个焊盘互相独立；焊锡量过大会连成锡桥，等于短路。',
+      参数:'焊盘中心间距 1.0（约 1mm 级），镀锡孔环。',
+      焊接:'烙铁 45° 同时贴住焊盘与孔，预热 1 秒再送锡，单个焊盘不超过 3 秒。'
+    },
+    build(){
+      const g = new THREE.Group();
+      return g;
+    }
+  },
+};
+
+/* 元件库展示顺序（导线单独作为工具入口） */
+/* 元件库展示顺序（导线单独作为工具入口） */
+
+const LIB_ORDER = ['resistor','led','capacitor','diode','transistor','chip','header'];
+
+/* ============================================================
+   3. 纹理与标签
+   ============================================================ */
+function labelTexture(text, color, w, h){
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const x = c.getContext('2d');
+  x.clearRect(0,0,256,128);
+  x.fillStyle = color || '#eaf2ec';
+  x.font = 'bold 78px "Noto Sans SC", system-ui, sans-serif';
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(text, 128, 68);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+let _glowTex = null;
+function glowTexture(){
+  if(_glowTex) return _glowTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(255,255,255,1)');
+  g.addColorStop(0.28,'rgba(255,220,180,0.62)');
+  g.addColorStop(0.6,'rgba(255,150,90,0.16)');
+  g.addColorStop(1,'rgba(255,120,60,0)');
+  x.fillStyle = g; x.fillRect(0,0,128,128);
+  _glowTex = new THREE.CanvasTexture(c);
+  _glowTex.colorSpace = THREE.SRGBColorSpace;
+  return _glowTex;
+}
+
+let _flameTex = null;
+function flameTexture(){
+  if(_flameTex) return _flameTex;
+  const c = document.createElement('canvas');
+  c.width = 96; c.height = 160;
+  const x = c.getContext('2d');
+  x.clearRect(0,0,96,160);
+  /* 泪滴形：底部圆钝、顶部收尖 */
+  const g = x.createLinearGradient(0,160,0,10);
+  g.addColorStop(0,'rgba(255,255,255,0.95)');
+  g.addColorStop(0.35,'rgba(255,238,190,0.85)');
+  g.addColorStop(0.72,'rgba(255,180,90,0.42)');
+  g.addColorStop(1,'rgba(255,140,60,0)');
+  x.fillStyle = g;
+  x.beginPath();
+  x.moveTo(48, 6);
+  x.bezierCurveTo(84, 62, 88, 108, 48, 148);
+  x.bezierCurveTo(8, 108, 12, 62, 48, 6);
+  x.closePath();
+  x.fill();
+  x.globalCompositeOperation = 'destination-out';
+  const hole = x.createRadialGradient(48,120,0,48,120,34);
+  hole.addColorStop(0,'rgba(0,0,0,0.35)');
+  hole.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle = hole;
+  x.fillRect(0,0,96,160);
+  _flameTex = new THREE.CanvasTexture(c);
+  _flameTex.colorSpace = THREE.SRGBColorSpace;
+  return _flameTex;
+}
+
+let _smokeTex = null;
+function smokeTexture(){
+  if(_smokeTex) return _smokeTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'rgba(255,255,255,0.9)');
+  g.addColorStop(0.5,'rgba(210,210,210,0.35)');
+  g.addColorStop(1,'rgba(180,180,180,0)');
+  x.fillStyle = g; x.fillRect(0,0,64,64);
+  _smokeTex = new THREE.CanvasTexture(c);
+  return _smokeTex;
+}
+
+function silkLabel(text, size, color){
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(size||1.3,(size||1.3)*0.5),
+    new THREE.MeshBasicMaterial({ map:labelTexture(text,color||'#dff0e4'), transparent:true, depthWrite:false })
+  );
+  mesh.rotation.x = -Math.PI/2;
+  return mesh;
+}
+
+/* ============================================================
+   4. 场景 / 光照 / 相机
+   ============================================================ */
+const canvas = $('#scene');
+const stage = $('#stage');
+const renderer = new THREE.WebGLRenderer({ canvas:canvas, antialias:true, alpha:false, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+if('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0a0d0f);
+scene.fog = new THREE.Fog(0x0a0d0f, 70, 130);
+
+/* 程序化环境贴图：给金属（焊盘 / 走线 / 焊锡）一点可反射的内容，
+   否则 metalness 高的表面在无环境贴图时会渲成一团黑 */
+(function(){
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.00, '#3b4d57');
+  grad.addColorStop(0.42, '#1d272c');
+  grad.addColorStop(0.58, '#2c3730');
+  grad.addColorStop(1.00, '#0b1012');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 256);
+  g.fillStyle = 'rgba(255,246,224,0.85)';
+  g.beginPath(); g.ellipse(150, 40, 84, 32, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(178,214,255,0.42)';
+  g.beginPath(); g.ellipse(372, 66, 66, 28, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(255,214,150,0.30)';
+  g.beginPath(); g.ellipse(268, 120, 120, 34, 0, 0, Math.PI * 2); g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  if('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+  scene.environment = tex;
+})();
+
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 400);
+
+/* 工位台面 */
+const bench = new THREE.Mesh(new THREE.BoxGeometry(90,1.2,90), M.bench);
+bench.position.y = -1.15; bench.receiveShadow = true;
+scene.add(bench);
+
+/* 工作灯在台面上留下的光斑 */
+(function(){
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(128,128,0,128,128,128);
+  g.addColorStop(0,'rgba(255,232,198,0.16)');
+  g.addColorStop(0.5,'rgba(255,208,152,0.055)');
+  g.addColorStop(1,'rgba(255,190,120,0)');
+  x.fillStyle = g; x.fillRect(0,0,256,256);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(34,34),
+    new THREE.MeshBasicMaterial({map:tex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  pool.rotation.x = -Math.PI/2;
+  pool.position.y = -0.542;
+  scene.add(pool);
+})();
+
+/* 板子的接触阴影：真实阴影之外再压一层，避免视觉上漂浮 */
+(function(){
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d');
+  x.clearRect(0,0,256,256);
+  x.shadowColor = 'rgba(0,0,0,0.95)';
+  x.shadowBlur = 24;
+  x.fillStyle = 'rgba(0,0,0,0.95)';
+  const r = 12, L = 50, R = 206, T = 44, B = 178;
+  x.beginPath();
+  x.moveTo(L+r,T); x.lineTo(R-r,T); x.quadraticCurveTo(R,T,R,T+r);
+  x.lineTo(R,B-r); x.quadraticCurveTo(R,B,R-r,B);
+  x.lineTo(L+r,B); x.quadraticCurveTo(L,B,L,B-r);
+  x.lineTo(L,T+r); x.quadraticCurveTo(L,T,L+r,T);
+  x.fill();
+  const tex = new THREE.CanvasTexture(c);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(23.5,15.4),
+    new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,opacity:0.92}));
+  m.rotation.x = -Math.PI/2;
+  m.position.y = -0.538;
+  scene.add(m);
+})();
+
+/* 防静电桌垫的细网格纹 */
+(function(){
+  const size = 60, step = 1.6, pts = [];
+  for(let i=-size;i<=size;i+=step){
+    pts.push(-size,0,i, size,0,i);
+    pts.push(i,0,-size, i,0,size);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts,3));
+  const grid = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({color:0x2b3238, transparent:true, opacity:0.5}));
+  grid.position.y = -0.548;
+  scene.add(grid);
+})();
+
+/* 灯光：主光定形体、补光读结构、环境光给可信度 */
+const key = new THREE.DirectionalLight(0xfff1dc, 3.0);
+key.position.set(13, 22, 11);
+key.castShadow = true;
+key.shadow.mapSize.set(2048,2048);
+key.shadow.camera.left = -18; key.shadow.camera.right = 18;
+key.shadow.camera.top = 18; key.shadow.camera.bottom = -18;
+key.shadow.camera.near = 1; key.shadow.camera.far = 60;
+key.shadow.bias = -0.0006;
+key.shadow.normalBias = 0.02;
+scene.add(key);
+
+const fill = new THREE.DirectionalLight(0x9dc0d8, 0.85);
+fill.position.set(-14, 10, -9);
+scene.add(fill);
+
+const rim = new THREE.DirectionalLight(0xffd7a6, 0.35);
+rim.position.set(-6, 6, 16);
+scene.add(rim);
+
+scene.add(new THREE.HemisphereLight(0xa9c5d8, 0x0d1114, 0.95));
+
+const lampGlow = new THREE.PointLight(0xffbf80, 150, 44, 2);
+lampGlow.position.set(0, 13, 4);
+scene.add(lampGlow);
+
+/* 板子 */
+const boardGroup = new THREE.Group();
+scene.add(boardGroup);
+
+const pcb = new THREE.Mesh(new THREE.BoxGeometry(BOARD.w, BOARD.t, BOARD.d), [
+  M.boardEdge, M.boardEdge, M.board, M.board, M.boardEdge, M.boardEdge
+]);
+pcb.position.y = -BOARD.t/2;
+pcb.receiveShadow = true; pcb.castShadow = true;
+boardGroup.add(pcb);
+
+/* 丝印边框 */
+(function(){
+  const mat = new THREE.MeshBasicMaterial({ color:0xd6e8dc, transparent:true, opacity:0.26 });
+  const t = 0.08, inset = 0.7;
+  const w = BOARD.w - inset*2, d = BOARD.d - inset*2;
+  [[w,t,0,-d/2],[w,t,0,d/2],[t,d,-w/2,0],[t,d,w/2,0]].forEach(function(b){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(b[0],0.02,b[1]), mat);
+    m.position.set(b[2], 0.032, b[3]);
+    boardGroup.add(m);
+  });
+})();
+
+/* 板面拾取平面（不可见） */
+const pickPlane = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w, BOARD.d),
+  new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false}));
+pickPlane.rotation.x = -Math.PI/2;
+pickPlane.position.y = 0.001;
+pickPlane.userData = {kind:'board'};
+boardGroup.add(pickPlane);
+
+/* 四角安装孔 */
+[[-8.6,-5.4],[8.6,-5.4],[-8.6,5.4],[8.6,5.4]].forEach(function(p){
+  const h = cyl(0.42,0.42,BOARD.t+0.06,M.hole,20);
+  h.position.set(p[0], -BOARD.t/2, p[1]);
+  boardGroup.add(h);
+  const ring = cyl(0.62,0.62,0.05,M.pad,24);
+  ring.position.set(p[0], 0.02, p[1]);
+  boardGroup.add(ring);
+});
+
+/* 相机轨道控制（自实现，避免额外依赖） */
+const cam = {
+  target: new THREE.Vector3(0,0.4,0),
+  dist: 40, theta: 0.0, phi: 0.92,
+  tTarget: new THREE.Vector3(0,0.2,0),
+  tDist: 40, tTheta: 0.0, tPhi: 0.92
+};
+function applyCamera(){
+  const sp = Math.sin(cam.phi), cp = Math.cos(cam.phi);
+  camera.position.set(
+    cam.target.x + cam.dist*sp*Math.sin(cam.theta),
+    cam.target.y + cam.dist*cp,
+    cam.target.z + cam.dist*sp*Math.cos(cam.theta)
+  );
+  camera.lookAt(cam.target);
+}
+function updateCameraSmooth(dt){
+  const k = 1 - Math.exp(-8*dt);
+  cam.dist = lerp(cam.dist, cam.tDist, k);
+  cam.theta = lerp(cam.theta, cam.tTheta, k);
+  cam.phi = lerp(cam.phi, cam.tPhi, k);
+  cam.target.lerp(cam.tTarget, k);
+  applyCamera();
+}
+function setView(name){
+  if(name==='bench'){ cam.tDist = 40; cam.tPhi = 0.92; cam.tTheta = 0; cam.tTarget.set(0,0.2,0); }
+  if(name==='close'){ cam.tDist = 17; cam.tPhi = 0.78; cam.tTheta = 0.16; cam.tTarget.set(0,0.2,0); }
+  if(name==='top'){ cam.tDist = 33; cam.tPhi = 0.09; cam.tTheta = 0; cam.tTarget.set(0,0.1,0); }
+}
+applyCamera();
+
+/* ============================================================
+   5. 尺寸
+   ============================================================ */
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if(!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w/h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+/* ============================================================
+   6. 应用状态
+   ============================================================ */
+const ST = {
+  mode:'select',        // select | place | wire | solder | delete
+  placeType:null,
+  levelIndex:0, step:0,
+  comps:[], traces:[], frees:[],
+  uid:0,
+  powered:false, frozen:false,
+  temp:300,
+  soldering:null, hoverPad:null, hoverTrace:null,
+  sawError:false, seenTypes:{},
+  selected:null, wireStart:null,
+  ledLit:false, soundOn:true,
+  dragging:null, moved:0,
+  layoutDone:{},
+  teachMode:false, emergency:false, drillDone:false,
+  dirty:0, cleanedOnce:false,
+  stats:{good:0, bad:0, shocks:0}, mistakes:[], scorch:[]
+};
+
+const PAD_R = 0.33;
+const PAD_HIT_R = 0.52;
+
+/* ============================================================
+   7. 元件实例（含焊盘）
+   ============================================================ */
+function makePad(comp, pin, idx){
+  const id = comp.id + 'p' + idx;
+  const ring = cyl(PAD_R, PAD_R, 0.05, M.pad.clone(), 22);
+  ring.position.set(pin.x, 0.026, pin.z);
+  ring.castShadow = false; ring.receiveShadow = true;
+  const hole = cyl(0.15,0.15,0.07,M.hole,16);
+  hole.position.set(pin.x, 0.03, pin.z);
+  const hit = cyl(PAD_HIT_R,PAD_HIT_R,0.55,
+    new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}), 12);
+  hit.position.set(pin.x,0.28,pin.z);
+  const pad = {
+    id:id, comp:comp, idx:idx, role:pin.role,
+    local:new THREE.Vector3(pin.x,0,pin.z),
+    joint:{solder:0, heat:0, peak:0, q:'none'},
+    ring:ring, hole:hole, mesh:null, world:new THREE.Vector3(pin.x,0,pin.z)
+  };
+  hit.userData = {kind:'pad', pad:pad};
+  comp.group.add(ring); comp.group.add(hole); comp.group.add(hit);
+  return pad;
+}
+
+function syncPadWorld(comp){
+  comp.group.updateMatrixWorld(true);
+  comp.pads.forEach(function(p){
+    p.world.copy(p.local);
+    comp.group.localToWorld(p.world);
+  });
+}
+
+function addComponent(type, x, z, rot, silent){
+  const def = DEFS[type];
+  const id = 'c' + (++ST.uid);
+  const group = def.build();
+  group.position.set(x, 0, z);
+  group.rotation.y = rot || 0;
+  group.traverse(function(o){ if(o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+  group.userData = {kind:'comp'};
+  boardGroup.add(group);
+  const comp = { id:id, type:type, def:def, x:x, z:z, rot:rot||0, group:group, pads:[], ledGlow:0, lit:0 };
+  group.userData = {kind:'comp', comp:comp};
+  def.pins.forEach(function(pin,i){ comp.pads.push(makePad(comp,pin,i)); });
+  ST.comps.push(comp);
+  syncPadWorld(comp);
+  if(!silent) playTone(520,0.05,0.05);
+  return comp;
+}
+
+function removeComponent(comp){
+  ST.traces = ST.traces.filter(function(t){
+    const touch = (t.a.id && t.a.id.indexOf(comp.id+'p')===0) || (t.b.id && t.b.id.indexOf(comp.id+'p')===0);
+    if(touch){ boardGroup.remove(t.mesh); return false; }
+    return true;
+  });
+  comp.pads.forEach(function(p){ if(p.mesh){ comp.group.remove(p.mesh); } });
+  boardGroup.remove(comp.group);
+  comp.group.traverse(function(o){ if(o.isMesh){ o.geometry.dispose(); } });
+  ST.comps = ST.comps.filter(function(c){ return c!==comp; });
+  if(selectedComp === comp) selectComp(null);
+  recomputeCrossings();
+}
+
+function clearBoard(){
+  ST.comps.slice().forEach(removeComponent);
+  ST.traces.forEach(function(t){ boardGroup.remove(t.mesh); });
+  ST.traces = [];
+  ST.frees.forEach(function(f){ boardGroup.remove(f.mesh); });
+  ST.frees = [];
+  if(arrow.group){ arrow.group.visible = false; }
+  clearScorch();
+  clearEffects();
+}
+
+/* ============================================================
+   8. 走线（铜箔）
+   ============================================================ */
+function makeNodeFromPad(pad){
+  return { id:pad.id, pos:pad.world.clone(), pad:pad };
+}
+function makeFreeNode(pos){
+  const id = 'n' + (++ST.uid);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.17,12,10), M.pad);
+  mesh.position.copy(pos); mesh.position.y = 0.09;
+  boardGroup.add(mesh);
+  const f = { id:id, pos:pos.clone(), mesh:mesh };
+  mesh.userData = { kind:'node', free:f };
+  ST.frees.push(f);
+  return { id:id, pos:pos.clone(), pad:null, free:f };
+}
+
+function addTrace(nodeA, nodeB){
+  if(nodeA.id === nodeB.id) return null;
+  const a = nodeA.pos, b = nodeB.pos;
+  const dx = b.x-a.x, dz = b.z-a.z;
+  const len = Math.hypot(dx,dz);
+  if(len < 0.35) return null;
+  const geo = new THREE.BoxGeometry(len+0.16, 0.055, 0.26);
+  const mesh = new THREE.Mesh(geo, M.trace.clone());
+  mesh.position.set((a.x+b.x)/2, 0.045, (a.z+b.z)/2);
+  mesh.rotation.y = -Math.atan2(dz,dx);
+  mesh.castShadow = false; mesh.receiveShadow = true;
+  boardGroup.add(mesh);
+  const tr = {
+    id:'t'+(++ST.uid),
+    a:{ id:nodeA.id, pos:a.clone(), pad:nodeA.pad||null },
+    b:{ id:nodeB.id, pos:b.clone(), pad:nodeB.pad||null },
+    mesh:mesh, cross:false
+  };
+  mesh.userData = {kind:'trace', trace:tr};
+  ST.traces.push(tr);
+  recomputeCrossings();
+  playTone(680,0.04,0.04);
+  return tr;
+}
+
+function removeTrace(tr){
+  boardGroup.remove(tr.mesh);
+  tr.mesh.geometry.dispose();
+  ST.traces = ST.traces.filter(function(t){ return t!==tr; });
+  recomputeCrossings();
+}
+
+function segIntersect(p1,p2,p3,p4){
+  const d1x = p2.x-p1.x, d1z = p2.z-p1.z;
+  const d2x = p4.x-p3.x, d2z = p4.z-p3.z;
+  const den = d1x*d2z - d1z*d2x;
+  if(Math.abs(den) < 1e-7) return null;
+  const t = ((p3.x-p1.x)*d2z - (p3.z-p1.z)*d2x)/den;
+  const u = ((p3.x-p1.x)*d1z - (p3.z-p1.z)*d1x)/den;
+  if(t>0.02 && t<0.98 && u>0.02 && u<0.98){
+    return new THREE.Vector3(p1.x + t*d1x, 0.05, p1.z + t*d1z);
+  }
+  return null;
+}
+
+let crossings = [];
+function recomputeCrossings(){
+  crossings = [];
+  ST.traces.forEach(function(t){ t.cross = false; });
+  for(let i=0;i<ST.traces.length;i++){
+    for(let j=i+1;j<ST.traces.length;j++){
+      const A = ST.traces[i], B = ST.traces[j];
+      const shared = A.a.id===B.a.id || A.a.id===B.b.id || A.b.id===B.a.id || A.b.id===B.b.id;
+      if(shared) continue;
+      const p = segIntersect(A.a.pos, A.b.pos, B.a.pos, B.b.pos);
+      if(p){
+        A.cross = true; B.cross = true;
+        crossings.push({ a:A, b:B, pos:p });
+      }
+    }
+  }
+  ST.traces.forEach(function(t){
+    const mat = t.mesh.material;
+    if(t.cross){ mat.color.setHex(0xff5b4d); mat.emissive = new THREE.Color(0x6b1a12); mat.emissiveIntensity = 0.9; }
+    else { mat.color.setHex(0xc98a45); mat.emissive = new THREE.Color(0x000000); mat.emissiveIntensity = 0; }
+  });
+}
+
+/* ============================================================
+   9. 焊点
+   ============================================================ */
+function ensureJointMesh(pad){
+  if(pad.mesh) return pad.mesh;
+  const mat = newJointMat();
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.26,16,10), mat);
+  m.scale.set(1,0.55,1);
+  m.position.copy(pad.local); m.position.y = 0.08;
+  m.visible = false;
+  m.castShadow = true;
+  pad.comp.group.add(m);
+  pad.mesh = m;
+  return m;
+}
+
+function updateJointVisual(pad){
+  const j = pad.joint;
+  if(j.solder <= 0.001 && j.q !== 'burnt'){ if(pad.mesh) pad.mesh.visible = false; return; }
+  const m = ensureJointMesh(pad);
+  m.visible = true;
+  const s = 0.62 + j.solder*0.62;
+  m.scale.set(s, 0.42 + j.solder*0.34, s);
+  m.position.y = 0.05 + j.solder*0.03;
+  const mat = m.material;
+  if(j.q === 'cold'){ mat.color.setHex(0xa8b0b6); mat.roughness = 0.9; mat.metalness = 0.3; }
+  else if(j.q === 'excess'){ mat.color.setHex(0xe3e9ed); mat.roughness = 0.24; mat.metalness = 0.82; }
+  else if(j.q === 'burnt'){ mat.color.setHex(0x2a1c10); mat.roughness = 0.95; mat.metalness = 0.05; }
+  else { mat.color.setHex(0xf0f5f8); mat.roughness = 0.26; mat.metalness = 0.8; }
+}
+
+function clearJoint(pad){
+  pad.joint = {solder:0, heat:0, peak:0, q:'none'};
+  if(pad.mesh){ pad.comp.group.remove(pad.mesh); pad.mesh.geometry.dispose(); pad.mesh = null; }
+  pad.ring.material.color.setHex(0xd8a94f);
+  pad.ring.material.emissive = new THREE.Color(0x000000);
+}
+
+function padLabel(pad){
+  const c = pad.comp;
+  return DEFS[c.type].name + ' #' + pad.id.replace(/\D/g,'') + ' 第' + (pad.idx+1) + ' 脚';
+}
+
+/* ============================================================
+   10. 焊接手势
+   ============================================================ */
+function startSolder(pad){
+  if(pad.isBoardPad){ toast('电源焊盘不需要补焊',''); return; }
+  if(pad.joint.q === 'burnt'){ toast('这个焊盘已被烫坏，无法再上锡。请重置本关。','bad'); return; }
+  ST.soldering = { pad:pad, heat:0, solder:0, t:0, applied:false };
+}
+function updateSolder(dt){
+  const s = ST.soldering;
+  if(!s) return;
+  const pad = s.pad;
+  const tempFactor = clamp((ST.temp - 240) / 190, 0.1, 1);
+  const dirtyK = ST.dirty >= 3 ? 0.66 : 1;
+  s.t += dt;
+  s.heat = clamp(s.heat + dt * (0.55 + tempFactor*0.95) * dirtyK, 0, 1);
+  pad.joint.heat = s.heat;
+  pad.joint.peak = Math.max(pad.joint.peak, s.heat);
+  if(s.heat > 0.52){
+    s.solder = clamp(s.solder + dt * 0.92, 0, 1.6);
+    pad.joint.solder = s.solder;
+    pad.joint.q = 'good';
+    updateJointVisual(pad);
+    s.applied = true;
+  }
+  /* 温度过高 + 长时间加热 → 焊盘脱落 */
+  if(ST.temp >= 405 && s.heat >= 1 && s.t > 2.6 && pad.joint.q !== 'burnt'){
+    pad.joint.q = 'burnt';
+    pad.joint.solder = 0;
+    if(pad.mesh) pad.mesh.visible = false;
+    pad.ring.material.color.setHex(0x3a2418);
+    pad.ring.material.emissive = new THREE.Color(0x2a0d05);
+    pad.ring.material.emissiveIntensity = 0.6;
+    endSolder(true);
+    log('焊盘过热脱落：' + padLabel(pad) + ' 铜箔与基材分离。','bad');
+    recordMistake('burn', '同一焊盘高温加热超过 2.6 秒');
+    showError({
+      title:'焊盘脱落',
+      severity:'fatal',
+      joke:'烙铁都在这住下了？焊盘被你烫得想离家出走。',
+      lede:'加热时间过长、温度过高，焊盘铜箔与 FR-4 基材之间的胶层被烤失效，铜箔整片翘起。',
+      cause:'烙铁头 400℃ 以上持续压在同一个焊盘上超过 2 秒。',
+      harm:'焊盘脱落后这个孔位彻底失效，实物板上基本无法修复，只能飞线或换板。',
+      fix:['及时撤离烙铁，一个焊点总加热时间控制在 3 秒内。','温度按焊锡类型设置，有铅锡丝 320–350℃ 足够。','发现焊锡不流动时先补助焊剂，而不是持续加温。']
+    });
+  }
+}
+
+function endSolder(force){
+  const s = ST.soldering;
+  if(!s){ return; }
+  ST.soldering = null;
+  const pad = s.pad;
+  if(pad.joint.q === 'burnt'){ return; }
+  if(!s.applied){
+    /* 没等到焊锡熔化就松手：形成不成形的散点，视为虚焊 */
+    pad.joint.q = s.heat > 0.25 ? 'cold' : 'none';
+    pad.joint.solder = s.heat > 0.25 ? 0.22 : 0;
+    updateJointVisual(pad);
+    if(s.heat > 0.25){
+      log(padLabel(pad)+'：加热不足，焊锡没有铺展 → 虚焊','warn');
+      playTone(220,0.12,0.06);
+    }
+    return;
+  }
+  const sol = pad.joint.solder;
+  if(sol < 0.42){
+    pad.joint.q = 'cold';
+    log(padLabel(pad)+'：焊锡偏少，包裹不足 → 虚焊风险','warn');
+    recordMistake('cold', '送锡太少，焊锡没包住引脚');
+    TA.say('锡给少了，焊点像个小疙瘩。多送一点点，让它自己铺成小山。', { joke:true });
+  } else if(sol > 1.08){
+    pad.joint.q = 'excess';
+    log(padLabel(pad)+'：焊锡过多，焊点鼓成球状','warn');
+    recordMistake('tin', '送锡过量，焊点鼓成球');
+    TA.say('锡给得挺大方，隔壁引脚都要被你焊成一家人了。', { joke:true });
+    checkBridge(pad);
+  } else {
+    pad.joint.q = 'good';
+    ST.stats.good++;
+    ST.dirty++;
+    log(padLabel(pad)+'：焊点成形良好（光亮、呈小丘状）','ok');
+    playTone(880,0.06,0.045);
+    if(ST.stats.good % 3 === 0) TA.say('漂亮，这个焊点光亮圆滑。已经 3 个点了，记得擦一下烙铁头。', { joke:true });
+  }
+  updateJointVisual(pad);
+  evaluate();
+}
+
+/* 相邻焊盘连锡 → 短路 */
+function checkBridge(pad){
+  ST.comps.forEach(function(c){
+    c.pads.forEach(function(other){
+      if(other===pad) return;
+      const d = pad.world.distanceTo(other.world);
+      if(d < 1.15 && other.joint.solder > 1.0 && pad.joint.solder > 1.0){
+        if(!pad.bridged){
+          pad.bridged = true;
+          log('连锡：'+padLabel(pad)+' 与相邻焊盘被焊锡连在一起','bad');
+          recordMistake('bridge', '相邻焊盘被焊锡连成一片');
+          TA.say('两个引脚被你焊成亲戚了，通电就等于短路。用吸锡器清一下。', { joke:true });
+        }
+      }
+    });
+  });
+}
+
+/* ============================================================
+   11. 拾取
+   ============================================================ */
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+
+function rayFrom(ev){
+  const r = canvas.getBoundingClientRect();
+  ndc.x = ((ev.clientX - r.left)/r.width)*2 - 1;
+  ndc.y = -((ev.clientY - r.top)/r.height)*2 + 1;
+  ray.setFromCamera(ndc, camera);
+}
+
+function pick(ev){
+  rayFrom(ev);
+  const list = ray.intersectObjects(boardGroup.children, true);
+  for(let i=0;i<list.length;i++){
+    let o = list[i].object, guard = 0;
+    while(o && !o.userData.kind && guard++ < 6){ o = o.parent; }
+    if(o && o.userData.kind){
+      return { kind:o.userData.kind, data:o.userData, point:list[i].point, dist:list[i].distance };
+    }
+  }
+  return null;
+}
+
+function pickBoard(ev){
+  rayFrom(ev);
+  const hit = ray.intersectObject(pickPlane, false);
+  if(hit.length) return hit[0].point;
+  return null;
+}
+
+const snap = v => Math.round(v/0.25)*0.25;
+
+/* ============================================================
+   12. 指针交互 + 轨道相机
+   ============================================================ */
+let pointerDownOnStage = false;
+
+canvas.addEventListener('pointerdown', function(e){
+  if(ST.frozen) return;
+  if(e.button === 2){ return; } /* 右键留给平移 */
+  rayFrom(e);
+  const hit = pick(e);
+  ST.moved = 0;
+
+  if(e.button === 1){ startPan(e); return; }
+
+  if(ST.mode === 'ext' && EM.active){
+    if(!EM.pin){ toast('先拔掉保险销','warn'); return; }
+    extClick(e);
+    if(EM.aimed){
+      ST.dragging = { type:'spray' };
+      if(EM.spray < 0.04) EM.spray = 0.04;
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+    /* 没对准：允许拖拽视角，方便换个角度看火根 */
+    ST.dragging = { type:'orbit', x:e.clientX, y:e.clientY };
+    canvas.setPointerCapture(e.pointerId);
+    return;
+  }
+
+  /* 左键：先判断当前工具是否消费这次点击 */
+  if(ST.mode === 'solder' && hit && hit.kind === 'pad'){
+    if(hit.data.pad.isBoardPad){
+      toast('电源焊盘出厂已经焊好，不需要再补焊','');
+      return;
+    }
+    startSolder(hit.data.pad);
+    ST.dragging = { type:'solder' };
+    canvas.setPointerCapture(e.pointerId);
+    return;
+  }
+  if(ST.mode === 'place' && ST.placeType){
+    const p = pickBoard(e);
+    if(p){ placeAt(p); ST.dragging = { type:'orbit', x:e.clientX, y:e.clientY }; canvas.setPointerCapture(e.pointerId); return; }
+  }
+  if(ST.mode === 'wire'){
+    if(hit && hit.kind === 'pad'){ wireClick(makeNodeFromPad(hit.data.pad)); ST.dragging = { type:'orbit', x:e.clientX, y:e.clientY }; canvas.setPointerCapture(e.pointerId); return; }
+    if(hit && hit.kind === 'node'){
+      wireClick({ id:hit.data.free.id, pos:hit.data.free.pos.clone(), pad:null });
+      ST.dragging = { type:'orbit', x:e.clientX, y:e.clientY }; canvas.setPointerCapture(e.pointerId); return;
+    }
+    const p = pickBoard(e);
+    if(p){
+      const np = nearestPad(p, 0.85);
+      if(np){
+        wireClick(makeNodeFromPad(np));
+      } else {
+        const nf = nearestFree(p, 0.7);
+        wireClick(nf ? { id:nf.id, pos:nf.pos.clone(), pad:null }
+                     : makeFreeNode(new THREE.Vector3(snap(p.x), 0.05, snap(p.z))));
+      }
+      ST.dragging = { type:'orbit', x:e.clientX, y:e.clientY }; canvas.setPointerCapture(e.pointerId); return;
+    }
+  }
+  if(ST.mode === 'delete'){
+    if(deleteAt(hit)){ return; }
+  }
+  if(ST.mode === 'select'){
+    if(hit && hit.kind === 'comp'){ selectComp(hit.data.comp); }
+    else if(hit && hit.kind === 'pad'){ selectComp(hit.data.pad.comp); }
+    else { selectComp(null); }
+  }
+
+  ST.dragging = { type:'orbit', x:e.clientX, y:e.clientY };
+  canvas.setPointerCapture(e.pointerId);
+});
+
+function startPan(e){
+  ST.dragging = { type:'pan', x:e.clientX, y:e.clientY };
+  canvas.setPointerCapture(e.pointerId);
+}
+
+function findCompFromObject(hit){ return null; }
+
+canvas.addEventListener('pointermove', function(e){
+  if(ST.frozen){ return; }
+  const d = ST.dragging;
+  if(d && d.type === 'spray'){ return; }
+  if(d){
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    ST.moved += Math.abs(dx)+Math.abs(dy);
+    if(d.type === 'orbit'){
+      cam.tTheta -= dx*0.0075;
+      cam.tPhi = clamp(cam.tPhi - dy*0.0065, 0.08, 1.42);
+      d.x = e.clientX; d.y = e.clientY;
+    } else if(d.type === 'pan'){
+      const sc = cam.dist * 0.0013;
+      const right = new THREE.Vector3(Math.cos(cam.theta), 0, -Math.sin(cam.theta));
+      const fwd = new THREE.Vector3(-Math.sin(cam.theta), 0, -Math.cos(cam.theta));
+      cam.tTarget.addScaledVector(right, -dx*sc).addScaledVector(fwd, -dy*sc);
+      cam.tTarget.x = clamp(cam.tTarget.x, -12, 12);
+      cam.tTarget.z = clamp(cam.tTarget.z, -9, 9);
+      d.x = e.clientX; d.y = e.clientY;
+    }
+    return;
+  }
+  /* 悬停高亮 */
+  const hit = pick(e);
+  const pad = (hit && hit.kind === 'pad') ? hit.data.pad : null;
+  setHoverPad(pad);
+  const tr = (hit && hit.kind === 'trace') ? hit.data.trace : null;
+  if(ST.hoverTrace && ST.hoverTrace !== tr){ /* 恢复 */ }
+  ST.hoverTrace = tr;
+
+  canvas.style.cursor =
+    ST.mode === 'solder' ? (pad ? 'crosshair' : 'grab') :
+    ST.mode === 'place' ? 'copy' :
+    ST.mode === 'wire' ? (pad ? 'crosshair' : 'cell') :
+    ST.mode === 'delete' ? (hit ? 'not-allowed' : 'default') :
+    (hit && (hit.kind==='comp'||hit.kind==='pad')) ? 'pointer' : 'grab';
+});
+
+canvas.addEventListener('pointerup', function(e){
+  const d = ST.dragging;
+  ST.dragging = null;
+  if(d && d.type === 'solder'){ endSolder(); }
+  if(d && d.type === 'spray' && EM.active && EM.aimed && EM.spray < EM.need){
+    refreshEmgPanel();
+    toast('手松早了：按住别松，进度扫满火才灭（再按住可以接着扫）','warn');
+  }
+  if(canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+});
+
+canvas.addEventListener('pointerleave', function(){ setHoverPad(null); });
+
+canvas.addEventListener('wheel', function(e){
+  e.preventDefault();
+  cam.tDist = clamp(cam.tDist * (1 + e.deltaY*0.0011), 14, 62);
+}, {passive:false});
+
+canvas.addEventListener('contextmenu', function(e){
+  e.preventDefault();
+  if(ST.wireStart){ ST.wireStart = null; toast('已取消这段走线',''); }
+});
+
+function setHoverPad(pad){
+  if(ST.hoverPad === pad) return;
+  if(ST.hoverPad){
+    ST.hoverPad.ring.scale.set(1,1,1);
+    if(ST.hoverPad.joint.q !== 'burnt'){
+      ST.hoverPad.ring.material.emissive = new THREE.Color(0x000000);
+      ST.hoverPad.ring.material.emissiveIntensity = 0;
+    }
+  }
+  ST.hoverPad = pad;
+  if(pad){
+    pad.ring.scale.set(1.18,1.18,1.18);
+    pad.ring.material.emissive = new THREE.Color(0x35885c);
+    pad.ring.material.emissiveIntensity = 0.9;
+  }
+}
+
+/* ============================================================
+   13. 工具行为
+   ============================================================ */
+function placeAt(point){
+  const x = snap(point.x), z = snap(point.z);
+  if(Math.abs(x) > 9.1 || Math.abs(z) > 5.6){ toast('元件要放在板子范围内','warn'); return; }
+  for(let i=0;i<ST.comps.length;i++){
+    const c = ST.comps[i];
+    if(Math.hypot(c.x-x, c.z-z) < 1.35){ toast('这里已经有元件了，换个位置','warn'); return; }
+  }
+  const comp = addComponent(ST.placeType, x, z, 0);
+  ST.selected = comp;
+  log('放置 '+DEFS[ST.placeType].name+' 于 ('+x.toFixed(2)+', '+z.toFixed(2)+')','');
+  evaluate();
+}
+
+function wireClick(node){
+  if(!ST.wireStart){
+    ST.wireStart = node;
+    highlightNode(node, true);
+    toast('已定位起点，再点一下另一个焊盘完成走线','');
+    return;
+  }
+  const t = addTrace(ST.wireStart, node);
+  highlightNode(ST.wireStart, false);
+  ST.wireStart = null;
+  if(t){
+    log('新增一段铜箔走线（'+t.a.id+' → '+t.b.id+'）','');
+    if(t.cross){ log('警告：这段走线与已有走线交叉，形成短路点','bad'); }
+    evaluate();
+  } else {
+    toast('起点和终点重合，未创建走线','warn');
+  }
+}
+
+let nodeMarks = [];
+function highlightNode(node, on){
+  if(on){
+    const m = new THREE.Mesh(new THREE.RingGeometry(0.38,0.5,24),
+      new THREE.MeshBasicMaterial({color:0xffb340, transparent:true, opacity:0.9, side:THREE.DoubleSide}));
+    m.rotation.x = -Math.PI/2;
+    m.position.copy(node.pos); m.position.y = 0.08;
+    boardGroup.add(m);
+    nodeMarks.push(m);
+  } else {
+    nodeMarks.forEach(function(m){ boardGroup.remove(m); m.geometry.dispose(); });
+    nodeMarks = [];
+  }
+}
+
+function deleteAt(hit){
+  if(!hit) return false;
+  if(hit.kind === 'node'){ toast('这是走线的转折点，删掉与它相连的走线即可',''); return true; }
+  if(hit.kind === 'trace'){
+    removeTrace(hit.data.trace);
+    log('删除一段走线','');
+    evaluate();
+    return true;
+  }
+  if(hit.kind === 'pad'){
+    const pad = hit.data.pad;
+    if(pad.isBoardPad){ toast('电源焊盘不用处理',''); return true; }
+    if(pad.joint.q !== 'none'){
+      clearJoint(pad);
+      log('清理 '+padLabel(pad)+' 上的焊锡','');
+      playTone(300,0.08,0.05);
+      evaluate();
+      return true;
+    }
+    toast('这个焊盘上没有焊锡','');
+    return true;
+  }
+  if(hit.kind === 'comp'){
+    removeComponent(hit.data.comp);
+    log('移除元件 '+DEFS[hit.data.comp.type].name,'');
+    evaluate();
+    return true;
+  }
+  return false;
+}
+
+let selectedComp = null;
+let selHelper = null;
+function selectComp(comp){
+  selectedComp = comp;
+  ST.selected = comp;
+  if(selHelper){
+    scene.remove(selHelper);
+    selHelper.geometry.dispose();
+    selHelper.material.dispose();
+    selHelper = null;
+  }
+  if(comp){
+    selHelper = new THREE.BoxHelper(comp.group, 0xffb340);
+    selHelper.material.depthTest = false;
+    selHelper.material.transparent = true;
+    selHelper.material.opacity = 0.85;
+    selHelper.material.color.setHex(0xffb340);
+    selHelper.renderOrder = 4;
+    scene.add(selHelper);
+  }
+}
+function rotateSelected(){
+  if(!selectedComp){ toast('先点选一个元件，再按 R 旋转',''); return; }
+  const hasTrace = ST.traces.some(function(t){
+    return t.a.id.indexOf(selectedComp.id+'p')===0 || t.b.id.indexOf(selectedComp.id+'p')===0;
+  });
+  if(hasTrace){ toast('这个元件上还连着走线，先拆除走线再旋转','warn'); return; }
+  selectedComp.rot = (selectedComp.rot + Math.PI/2) % (Math.PI*2);
+  selectedComp.group.rotation.y = selectedComp.rot;
+  syncPadWorld(selectedComp);
+  log('旋转元件 90°','');
+  evaluate();
+}
+
+function setMode(mode, type){
+  ST.mode = mode;
+  ST.placeType = type || null;
+  ST.wireStart = null;
+  highlightNode(null,false);
+  ST.comps.forEach(function(c){
+    c.group.traverse(function(o){
+      if(o.isMesh && o.material && o.material.emissive && !o.userData.kind){
+        o.material.emissive = new THREE.Color(0x000000);
+      }
+    });
+  });
+  if(mode !== 'select'){ selectedComp = null; }
+  iron.visible = (mode === 'solder');
+  $('#gauges').classList.toggle('on', mode === 'solder');
+  $$('.tool').forEach(function(b){ b.classList.toggle('on', b.dataset.mode === mode); });
+  $$('.lib-item').forEach(function(b){ b.classList.toggle('on', mode==='place' && b.dataset.type === ST.placeType); });
+  updateStatus();
+}
+
+/* ============================================================
+   14. 烙铁模型
+   ============================================================ */
+const iron = new THREE.Group();
+(function(){
+  const tipMat = new THREE.MeshStandardMaterial({ color:0x9aa3a8, metalness:1, roughness:0.3, emissive:0xff5a1e, emissiveIntensity:0 });
+  const tip = cyl(0.032,0.115,0.85,tipMat,14);
+  tip.position.y = 0.42; iron.add(tip);
+  const collar = cyl(0.155,0.155,0.36,new THREE.MeshStandardMaterial({color:0x3a434a,metalness:0.85,roughness:0.45}),16);
+  collar.position.y = 1.0; iron.add(collar);
+  const handle = cyl(0.155,0.125,2.5,new THREE.MeshStandardMaterial({color:0x22303a,roughness:0.6}),18);
+  handle.position.y = 2.4; iron.add(handle);
+  const grip = cyl(0.165,0.165,0.5,new THREE.MeshStandardMaterial({color:0x3d2a1c,roughness:0.85}),18);
+  grip.position.y = 1.45; iron.add(grip);
+  iron.userData.tipMat = tipMat;
+})();
+iron.rotation.set(0.32, 0, -0.62);
+iron.visible = false;
+iron.traverse(function(o){ if(o.isMesh) o.castShadow = true; });
+scene.add(iron);
+
+const ironTarget = new THREE.Vector3(0, 0.05, 0);
+let ironInit = false;
+
+/* ============================================================
+   15. 特效：烟雾 / 起火 / 火花
+   ============================================================ */
+const particles = [];
+const MAX_PARTICLES = 150;
+const fireLight = new THREE.PointLight(0xff6a2a, 0, 20, 2);
+scene.add(fireLight);
+let fireLightT = 0;
+let fireEmitT = 0;
+let fireEmitAt = null;
+
+function spawnParticle(pos, opts){
+  if(particles.length > MAX_PARTICLES) return;
+  const mat = new THREE.SpriteMaterial({
+    map: opts.fire ? flameTexture() : smokeTexture(),
+    color: opts.color || 0xffffff,
+    transparent: true, opacity: opts.opacity || 0.7,
+    blending: opts.fire ? THREE.AdditiveBlending : THREE.NormalBlending,
+    depthWrite: false
+  });
+  const s = new THREE.Sprite(mat);
+  s.position.copy(pos);
+  s.position.x += rnd(-0.12,0.12);
+  s.position.z += rnd(-0.12,0.12);
+  s.scale.setScalar(opts.size || 0.4);
+  scene.add(s);
+  particles.push({
+    sprite:s, ttl:opts.ttl || 1.6, life:0,
+    vel:new THREE.Vector3(opts.vx||0, opts.vy||0.6, opts.vz||0),
+    grow:opts.grow||1.6, fire:!!opts.fire, baseOpacity:opts.opacity||0.7
+  });
+}
+
+function spawnSmoke(pos, n, power){
+  for(let i=0;i<n;i++){
+    spawnParticle(new THREE.Vector3(pos.x, pos.y+0.2, pos.z), {
+      color:0x9fa8ae, size:rnd(0.55,0.95), opacity:0.5,
+      ttl:rnd(1.9,3.1), vy:rnd(0.6,1.2)*(power||1), vx:rnd(-0.2,0.2), vz:rnd(-0.2,0.2), grow:2.6
+    });
+  }
+}
+
+function spawnFire(pos, n){
+  for(let i=0;i<n;i++){
+    spawnParticle(new THREE.Vector3(pos.x, pos.y+0.1, pos.z), {
+      fire:true, color: i%4===0 ? 0xfff0b8 : (i%4===1 ? 0xffd070 : 0xff4f16),
+      size:rnd(0.95,1.75), opacity:0.95, ttl:rnd(0.8,1.5),
+      vy:rnd(1.5,2.8), vx:rnd(-0.5,0.5), vz:rnd(-0.5,0.5), grow:-0.12
+    });
+  }
+}
+
+function updateParticles(dt){
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i];
+    p.life += dt;
+    const k = p.life/p.ttl;
+    if(k >= 1){
+      scene.remove(p.sprite);
+      p.sprite.material.dispose();
+      particles.splice(i,1);
+      continue;
+    }
+    p.sprite.position.addScaledVector(p.vel, dt);
+    p.vel.y += (p.fire ? 0.4 : -0.15) * dt;
+    const sc = Math.max(0.05, p.sprite.scale.x + p.grow*dt*0.6);
+    p.sprite.scale.setScalar(sc);
+    p.sprite.material.opacity = p.baseOpacity * (1-k) * (p.fire ? 1 : 1);
+    p.sprite.material.rotation += dt*0.6;
+  }
+  if(fireLightT > 0 && fireEmitAt){
+    fireEmitT -= dt;
+    if(fireEmitT <= 0){
+      fireEmitT = 0.036;
+      const fp = fireEmitAt;
+      for(let e=0;e<2;e++){
+        spawnParticle(new THREE.Vector3(fp.x + rnd(-0.3,0.3), (fp.y||0.2) + rnd(0,0.12), fp.z + rnd(-0.3,0.3)), {
+          fire:true,
+          color: Math.random() < 0.26 ? 0xffe9a8 : (Math.random() < 0.58 ? 0xffb347 : 0xff5a1c),
+          size:rnd(1.15,2.1), opacity:0.93, ttl:rnd(0.65,1.2),
+          vy:rnd(1.1,2.1), vx:rnd(-0.36,0.36), vz:rnd(-0.36,0.36), grow:-0.1
+        });
+      }
+      if(Math.random() < 0.16) spawnSmoke(new THREE.Vector3(fp.x, fp.y||0.2, fp.z), 1, 1.5);
+    }
+  }
+  if(fireLightT > 0){
+    fireLightT -= dt;
+    if(fireLightT <= 0) fireEmitAt = null;
+    const weaken = EM.active ? Math.max(0.12, 1 - EM.spray/1.5) : 1;
+    fireLight.intensity = Math.min(7.5, Math.max(0, fireLightT*7)) * (0.7 + Math.random()*0.45) * weaken;
+    if(fireLightT <= 0) fireLight.intensity = 0;
+  }
+}
+
+function clearEffects(){
+  particles.forEach(function(p){ scene.remove(p.sprite); p.sprite.material.dispose(); });
+  particles.length = 0;
+  fireLight.intensity = 0; fireLightT = 0; fireEmitAt = null; fireEmitT = 0;
+}
+
+/* ============================================================
+   16. 3D 引导箭头
+   ============================================================ */
+const arrow = { group:new THREE.Group(), target:null, ring:null, cone:null, mat:null };
+(function(){
+  const mat = new THREE.MeshStandardMaterial({
+    color:0xffb340, emissive:0xff9c20, emissiveIntensity:0.85, roughness:0.4, metalness:0.2
+  });
+  arrow.mat = mat;
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.42,1.05,20), mat);
+  cone.rotation.x = Math.PI;
+  cone.position.y = 1.05;
+  arrow.group.add(cone);
+  arrow.cone = cone;
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.7,10), mat);
+  shaft.position.y = 1.9;
+  arrow.group.add(shaft);
+  const ringMat = new THREE.MeshBasicMaterial({ color:0xffb340, transparent:true, opacity:0.75, side:THREE.DoubleSide });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.62,0.78,32), ringMat);
+  ring.rotation.x = -Math.PI/2;
+  arrow.ring = ring;
+  arrow.group.add(ring);
+  arrow.group.visible = false;
+  scene.add(arrow.group);
+})();
+
+function setArrow(pos, color){
+  if(!pos){ arrow.group.visible = false; return; }
+  arrow.target = pos.clone();
+  arrow.group.visible = true;
+  arrow.mat.color.setHex(color || 0xffb340);
+  arrow.mat.emissive.setHex(color || 0xff9c20);
+  arrow.ring.material.color.setHex(color || 0xffb340);
+  arrow.group.position.set(pos.x, 0.12, pos.z);
+  arrow.ring.position.y = 0.02;
+}
+
+function updateArrow(t){
+  if(!arrow.group.visible) return;
+  const bob = REDUCE ? 0 : Math.sin(t*2.4)*0.17;
+  arrow.cone.position.y = 1.05 + bob;
+  arrow.cone.rotation.y = REDUCE ? 0 : Math.sin(t*1.2)*0.25;
+  const pulse = REDUCE ? 1 : 1 + Math.sin(t*3.1)*0.08;
+  arrow.ring.scale.setScalar(pulse);
+}
+
+/* ============================================================
+   17. 音效 / 提示 / 日志
+   ============================================================ */
+let actx = null;
+function playTone(freq, dur, vol){
+  if(!ST.soundOn) return;
+  try{
+    if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.value = vol || 0.05;
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + (dur||0.08));
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + (dur||0.08));
+  }catch(err){}
+}
+
+function toast(msg, type){
+  const el = document.createElement('div');
+  el.className = 'toast' + (type ? ' '+type : '');
+  el.textContent = msg;
+  const box = $('#toasts');
+  box.appendChild(el);
+  while(box.children.length > 3) box.removeChild(box.firstChild);
+  setTimeout(function(){
+    el.style.transition = 'opacity .35s'; el.style.opacity = '0';
+    setTimeout(function(){ el.remove(); }, 380);
+  }, 2600);
+}
+
+let logCount = 0;
+function log(msg, type){
+  const box = $('#logList');
+  const empty = box.querySelector('.empty');
+  if(empty) empty.remove();
+  const d = new Date();
+  const li = document.createElement('div');
+  li.className = 'li ' + (type||'');
+  li.innerHTML = '<time>' + String(d.getHours()).padStart(2,'0') + ':' +
+    String(d.getMinutes()).padStart(2,'0') + ':' + String(d.getSeconds()).padStart(2,'0') +
+    '</time><span></span>';
+  li.querySelector('span').textContent = msg;
+  box.insertBefore(li, box.firstChild);
+  if(++logCount > 40) box.removeChild(box.lastChild);
+}
+
+function updateStatus(){
+  const names = {select:'选择', place:'放置元件', wire:'绘制走线', solder:'焊接',
+    delete:'删除/吸锡', clean:'清洁烙铁', ext:'灭火器'};
+  $('#statusLine').textContent = '工具：' + (names[ST.mode]||'选择') +
+    (ST.placeType ? '（'+DEFS[ST.placeType].name+'）' : '') +
+    ' · ' + (ST.powered ? '已通电' : '未通电');
+}
+
+/* ============================================================
+   18. 电源焊盘 / 丝印 / 定位框
+   ============================================================ */
+ST.boardPads = [];
+let footprintGroup = new THREE.Group();
+boardGroup.add(footprintGroup);
+
+function createPowerPads(on){
+  ST.boardPads.forEach(function(p){
+    boardGroup.remove(p.ring); boardGroup.remove(p.hole); boardGroup.remove(p.label);
+  });
+  ST.boardPads = [];
+  if(!on) return;
+  [['VCC',-8.6,-4.2],['GND',8.6,4.2]].forEach(function(d){
+    const ring = cyl(0.5,0.5,0.05,M.pad.clone(),24);
+    ring.position.set(d[1],0.026,d[2]);
+    boardGroup.add(ring);
+    const hole = cyl(0.22,0.22,0.07,M.hole,18);
+    hole.position.set(d[1],0.03,d[2]);
+    boardGroup.add(hole);
+    const label = silkLabel(d[0], 1.5);
+    label.position.set(d[1] + (d[0]==='VCC'? 1.15 : -1.15), 0.045, d[2]);
+    boardGroup.add(label);
+    const pad = {
+      id:d[0], isBoardPad:true, comp:null, world:new THREE.Vector3(d[1],0,d[2]),
+      joint:{ solder:0.9, heat:0, peak:0, q:'good' }, ring:ring, mesh:null, idx:0
+    };
+    ring.userData = { kind:'pad', pad:pad };
+    hole.userData = { kind:'pad', pad:pad };
+    ST.boardPads.push(pad);
+  });
+}
+
+function boardPad(id){
+  for(let i=0;i<ST.boardPads.length;i++) if(ST.boardPads[i].id === id) return ST.boardPads[i];
+  return null;
+}
+
+function clearFootprints(){
+  while(footprintGroup.children.length){
+    const c = footprintGroup.children.pop();
+    if(c.geometry) c.geometry.dispose();
+  }
+}
+
+function showFootprint(type, x, z, text){
+  const def = DEFS[type];
+  const spanX = Math.max(3.0, Math.abs(def.pins[0].x - def.pins[def.pins.length-1].x) + 1.4);
+  const spanZ = (def.rows ? 2.6 : 1.5);
+  const mat = new THREE.MeshBasicMaterial({ color:0xd8e8de, transparent:true, opacity:0.38 });
+  const segs = [
+    [spanX,0.05,0.06, 0, 0, -spanZ/2],
+    [spanX,0.05,0.06, 0, 0, spanZ/2],
+    [0.06,0.05,spanZ, -spanX/2, 0, 0],
+    [0.06,0.05,spanZ, spanX/2, 0, 0]
+  ];
+  segs.forEach(function(s){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(s[0],s[1],s[2]), mat);
+    m.position.set(x+s[3], 0.04, z+s[5]);
+    footprintGroup.add(m);
+  });
+  if(text){
+    const lb = silkLabel(text, 1.1, '#cfe8d8');
+    lb.position.set(x, 0.05, z - spanZ/2 - 0.42);
+    footprintGroup.add(lb);
+  }
+}
+
+/* ============================================================
+   19. 网络求解（把焊点与走线当成图的边）
+   ============================================================ */
+function buildNet(){
+  const uf = {};
+  const ufc = {};
+  function findC(x){
+    if(ufc[x] === undefined) ufc[x] = x;
+    let r = x;
+    while(ufc[r] !== r) r = ufc[r];
+    while(ufc[x] !== r){ const n = ufc[x]; ufc[x] = r; x = n; }
+    return r;
+  }
+  function unionC(a,b){ const ra = findC(a), rb = findC(b); if(ra !== rb) ufc[ra] = rb; }
+  function find(x){
+    if(uf[x] === undefined) uf[x] = x;
+    let r = x;
+    while(uf[r] !== r) r = uf[r];
+    while(uf[x] !== r){ const n = uf[x]; uf[x] = r; x = n; }
+    return r;
+  }
+  function union(a,b){ const ra = find(a), rb = find(b); if(ra !== rb) uf[ra] = rb; }
+
+  const pads = ST.boardPads.slice();
+  ST.comps.forEach(function(c){ c.pads.forEach(function(p){ pads.push(p); }); });
+  pads.forEach(function(p){ find(p.id); findC(p.id); });
+
+  const soldered = function(p){
+    if(!p) return true;
+    if(p.isBoardPad) return true;
+    return p.joint.q !== 'none' && p.joint.q !== 'burnt';
+  };
+
+  /* 元件内部：两脚元件在两端都焊好后导通 */
+  ST.comps.forEach(function(c){
+    if(c.pads.length === 2 && soldered(c.pads[0]) && soldered(c.pads[1])){
+      union(c.pads[0].id, c.pads[1].id);
+    }
+  });
+  /* 走线：两端都焊好才算接通 */
+  ST.traces.forEach(function(t){
+    if(soldered(t.a.pad) && soldered(t.b.pad)){
+      union(t.a.id, t.b.id);
+      unionC(t.a.id, t.b.id);   /* 纯铜箔网络：用来区分「串联回路」与「真短路」 */
+    }
+  });
+
+  return {
+    find:find, union:union, pads:pads,
+    conn:function(aId,bId){ return find(aId) === find(bId); },
+    connCopper:function(aId,bId){ return findC(aId) === findC(bId); }
+  };
+}
+
+function compOf(type){
+  for(let i=0;i<ST.comps.length;i++) if(ST.comps[i].type === type) return ST.comps[i];
+  return null;
+}
+function padOfRole(type, role){
+  const c = compOf(type);
+  if(!c) return null;
+  for(let i=0;i<c.pads.length;i++) if(c.pads[i].role === role) return c.pads[i];
+  return null;
+}
+function hasTraceBetween(idA, idB){
+  return ST.traces.some(function(t){
+    return (t.a.id===idA && t.b.id===idB) || (t.a.id===idB && t.b.id===idA);
+  });
+}
+function allPadsOf(comp){ return comp ? comp.pads : []; }
+
+/* ============================================================
+   20. 通电测试
+   ============================================================ */
+function findShortTrace(){
+  for(let i=0;i<ST.traces.length;i++){
+    const t = ST.traces[i];
+    const ids = [t.a.id, t.b.id];
+    if(ids.indexOf('VCC') >= 0 && ids.indexOf('GND') >= 0) return t;
+  }
+  return null;
+}
+
+function runPowerTest(){
+  if(ST.frozen) return;
+  if(!ST.boardPads.length){ toast('本关没有接入电源，不需要通电','warn'); return; }
+  const lv = LEVELS[ST.levelIndex];
+  ST.powerRuns = (ST.powerRuns||0)+1;
+  const net = buildNet();
+
+  /* 1. 硬短路 */
+  const shortTrace = findShortTrace();
+  const vcc = boardPad('VCC'), gnd = boardPad('GND');
+  const directShort = vcc && gnd && net.connCopper('VCC','GND');
+
+  /* 2. 走线交叉（同一层铜箔相碰） */
+  const cross = crossings.slice();
+
+  /* 3. 连锡 */
+  const bridge = findBridgePads();
+
+  if(directShort || cross.length || bridge.length){
+    const pos = shortTrace ? midOf(shortTrace)
+      : (cross.length ? cross[0].pos : (bridge.length ? midBetween(bridge[0][0], bridge[0][1]) : new THREE.Vector3(0,0,0)));
+    ST.shortTrace = shortTrace || (cross.length ? cross[0].b : null);
+    ST.shortPos = pos;
+    fireLight.position.copy(pos); fireLight.position.y = 0.6; fireLightT = 2.6; fireEmitT = 0; fireEmitAt = pos.clone();
+    spawnFire(pos, 24); spawnSmoke(pos, 14, 1.3);
+    spawnFire(pos.clone().add(new THREE.Vector3(0.55,0,0.3)), 10);
+    spawnFire(pos.clone().add(new THREE.Vector3(-0.5,0,-0.25)), 8);
+    playTone(90,0.5,0.09);
+    setTimeout(function(){ if(ST.soundOn) playTone(70,0.34,0.07); }, 190);
+    ST.powered = true; ST.sawError = true;
+    setLeds(0);
+    updateStatus();
+    log('通电瞬间检测到短路：电流绕过负载直接回流','bad');
+    ST.stats.shocks++;
+    recordMistake('short', 'VCC 与 GND 之间形成低阻通路');
+    const firePos = pos.clone();
+    showError({
+      title:'短路起火',
+      severity:'fatal',
+      okText:'立即处置',
+      afterFix:'先断电！点底部红色的「断电」按钮',
+      joke:'电流直接抄近道跑路了，负载一点活没干，铜箔都快热熟了。',
+      onFix:function(){ startEmergency(firePos, false); },
+      lede:'电源正极与负极之间出现了一条几乎没有电阻的通路，电流瞬间暴涨，铜箔和元件在几秒内发红、冒烟并起火。',
+      cause: shortTrace
+        ? '有一段走线把 VCC 与 GND 直接连通了。'
+        : (cross.length ? '两段走线在同一层交叉相碰，形成非设计的连接。'
+        : '相邻焊盘之间焊锡过多，连成了锡桥。'),
+      harm:'真实板子上会烧断铜箔、烧毁电源与元件，锂电池还可能鼓包。这是电子制作里最常见的毁板事故。',
+      fix:['找出异常通路：交叉点、直连电源的走线、或连锡的焊盘。','删除多余走线，或用吸锡带清理多余焊锡。','重新通电前先确认 VCC 到 GND 之间没有低阻通路。']
+    });
+    evaluate();
+    return;
+  }
+
+  /* 4. 通路检查（按关卡定义的标准电路） */
+  const report = lv && lv.circuit ? lv.circuit(net) : { ok:true, lit:false, notes:[] };
+
+  /* 5. 虚焊检测 */
+  const coldPads = net.pads.filter(function(p){ return !p.isBoardPad && p.joint.q === 'cold'; });
+  const openPads = net.pads.filter(function(p){ return !p.isBoardPad && p.joint.q === 'none'; });
+
+  if(report.ok && report.lit){
+    if(coldPads.length){
+      setLeds(1, true);
+      ST.powered = true;
+      log('电路接通，但存在虚焊点，LED 出现闪烁','warn');
+      toast('灯亮了，但一直在闪 —— 有虚焊点导致接触不良','warn');
+      playTone(660,0.06,0.05);
+      setTimeout(function(){ if(ST.soundOn) playTone(520,0.06,0.04); }, 140);
+      showError({
+        title:'虚焊导致的接触不良',
+        severity:'warn',
+        joke:'灯在跟你玩捉迷藏呢，时亮时灭，十有八九是虚焊搞的鬼。',
+        lede:'电路时通时断，LED 忽明忽暗。焊点表面看着有锡，实际并没有和焊盘、引脚真正熔合。',
+        cause:'加热时间不足（低于 2 秒）、烙铁温度偏低，或焊锡量太少没能包裹住引脚。',
+        harm:'设备时好时坏、随机重启，是最难排查的故障类型。振动或温度变化后可能彻底断路。',
+        fix:['用吸锡带清掉旧锡，重新加热焊盘与引脚。','让烙铁同时接触焊盘和引脚，等 1 秒再送锡。','焊锡熔化后会自己铺开成小丘状，此时再撤烙铁。']
+      });
+    } else {
+      setLeds(2);
+      ST.powered = true;
+      log('通电测试通过，电路工作正常','ok');
+      playTone(880,0.1,0.05);
+      setTimeout(function(){ if(ST.soundOn) playTone(1180,0.12,0.045); }, 120);
+      toast('通电成功，电路工作正常','ok');
+    }
+    ST.ledLit = (report.lit === true);
+  } else {
+    setLeds(0);
+    ST.powered = true;
+    const issue = (report.notes && report.notes[0]) || '电路没有形成完整回路，LED 不亮。';
+    log('通电后无反应：' + issue, 'bad');
+    playTone(180,0.16,0.05);
+    if(openPads.length){
+      toast('电路开路：' + issue,'bad');
+    } else {
+      toast(issue,'bad');
+    }
+  }
+  updateStatus();
+  evaluate();
+}
+
+function midOf(t){
+  return new THREE.Vector3((t.a.pos.x+t.b.pos.x)/2, 0.2, (t.a.pos.z+t.b.pos.z)/2);
+}
+function midBetween(p1,p2){
+  return new THREE.Vector3((p1.world.x+p2.world.x)/2, 0.2, (p1.world.z+p2.world.z)/2);
+}
+function findBridgePads(){
+  const out = [];
+  ST.comps.forEach(function(c){
+    c.pads.forEach(function(a){
+      ST.comps.forEach(function(c2){
+        c2.pads.forEach(function(b){
+          if(a===b) return;
+          if(a.joint.solder > 1.05 && b.joint.solder > 1.05){
+            if(a.world.distanceTo(b.world) < 1.15){
+              if(!out.some(function(o){ return (o[0]===a&&o[1]===b)||(o[0]===b&&o[1]===a); })) out.push([a,b]);
+            }
+          }
+        });
+      });
+    });
+  });
+  return out;
+}
+
+function setLeds(mode, flicker){
+  ST.comps.forEach(function(c){
+    if(c.type === 'led'){ c.lit = mode; c.flicker = !!flicker; }
+  });
+  if(mode === 0) ST.ledLit = false;
+}
+
+/* ============================================================
+   21. 覆盖层
+   ============================================================ */
+function closeOverlay(){ $('#overlay').classList.remove('on'); $('#overlay').innerHTML = ''; }
+
+function showError(opt){
+  ST.frozen = true;
+  const ov = $('#overlay');
+  const fixList = (opt.fix||[]).map(function(f){ return '<li>'+f+'</li>'; }).join('');
+  const tag = opt.severity === 'warn' ? 'WARN · 工艺问题' : 'FAULT · 故障';
+  const joke = opt.joke ? '<div class="joke"><b>小助教：</b>' + opt.joke + '</div>' : '';
+  ov.innerHTML =
+    '<div class="card danger">' +
+      '<span class="tag">' + tag + '</span>' +
+      '<h3>'+opt.title+'</h3>' +
+      '<p class="lede">'+opt.lede+'</p>' +
+      joke +
+      '<dl>' +
+        '<div><dt>触发原因</dt><dd>'+opt.cause+'</dd></div>' +
+        '<div><dt>实际危害</dt><dd>'+opt.harm+'</dd></div>' +
+        (fixList ? '<div><dt>如何修复</dt><dd><ul style="margin:0;padding-left:16px">'+fixList+'</ul></dd></div>' : '') +
+      '</dl>' +
+      '<div class="row">' +
+        '<button class="ghost" id="ovReset">重置本关</button>' +
+        '<button class="primary" id="ovFix">' + (opt.okText || '开始修复') + '</button>' +
+      '</div>' +
+    '</div>';
+  ov.classList.add('on');
+  $('#ovFix').addEventListener('click', function(){
+    closeOverlay();
+    ST.frozen = false;
+    if(opt.onFix) opt.onFix();
+    refreshHud(); updateGuide();
+    evaluate();
+    toast(opt.afterFix || '已定位故障点，跟着箭头处理','');
+  });
+  $('#ovReset').addEventListener('click', function(){
+    closeOverlay(); ST.frozen = false; loadLevel(ST.levelIndex);
+  });
+}
+
+function showWin(level){
+  ST.frozen = true;
+  const ov = $('#overlay');
+  const pts = (level.summary||[]).map(function(s){ return '<li>'+s+'</li>'; }).join('');
+  const next = ST.levelIndex < LEVELS.length-1;
+  const good = ST.stats.good, bad = ST.stats.bad;
+  ov.innerHTML =
+    '<div class="card win">' +
+      '<span class="tag">PASS · 本关通过</span>' +
+      '<h3><em>'+level.name+'</em> 完成</h3>' +
+      '<div class="medal">' + titleFor() + '</div>' +
+      '<p class="lede">'+(level.doneText||'操作符合工艺规范，继续保持。')+'</p>' +
+      '<div class="score">' +
+        '<div><span>合格焊点</span><b>'+good+'<small> 个</small></b></div>' +
+        '<div><span>操作失误</span><b>'+bad+'<small> 次</small></b></div>' +
+        '<div><span>惊险指数</span><b style="font-size:13px;letter-spacing:1px">'+starsFor()+'</b></div>' +
+        '<div><span>本关小测</span><b style="font-size:12px">见下方</b></div>' +
+      '</div>' +
+      '<div class="joke"><b>小助教：</b>' + (bad === 0 ? '一次错都没有，这手感可以直接上真板子了。' :
+        (ST.stats.shocks > 0 ? '惊险是惊险了点，但该会的你都摸到了。' : '有点手抖不要紧，去「焊点基本功」再练两轮就稳了。')) + '</div>' +
+      (pts ? '<dl><div><dt>这一关你掌握的要点</dt><dd><ul style="margin:0;padding-left:16px">'+pts+'</ul></dd></div></dl>' : '') +
+      quizHtml(level) +
+      '<div class="row">' +
+        '<button class="ghost" id="ovAgain">再练一次</button>' +
+        (next ? '<button class="primary" id="ovNext">进入下一关</button>' : '<button class="primary" id="ovClose">留在自由练习</button>') +
+      '</div>' +
+    '</div>';
+  ov.classList.add('on');
+  bindQuiz(level);
+  $('#ovAgain').addEventListener('click', function(){ closeOverlay(); ST.frozen=false; loadLevel(ST.levelIndex); });
+  const nb = $('#ovNext');
+  if(nb) nb.addEventListener('click', function(){ closeOverlay(); ST.frozen=false; loadLevel(ST.levelIndex+1); });
+  const cb = $('#ovClose');
+  if(cb) cb.addEventListener('click', function(){ closeOverlay(); ST.frozen=false; });
+}
+
+/* ============================================================
+   22. 原理图
+   ============================================================ */
+const WIRE = 'stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"';
+const SVG_L2 =
+  '<svg viewBox="0 0 260 100">' +
+    '<g '+WIRE+'><path d="M16 50h34"/><path d="M80 50h30"/><path d="M110 50h56"/><path d="M166 50h34"/></g>' +
+    '<path d="M50 50l7-13 10 26 10-26 10 26 10-26 7 13" '+WIRE+'/>' +
+    '<circle cx="16" cy="50" r="3.5" fill="currentColor"/><circle cx="200" cy="50" r="3.5" fill="currentColor"/>' +
+    '<text x="16" y="36" fill="currentColor" font-size="10" text-anchor="middle" font-family="monospace">PAD 1</text>' +
+    '<text x="200" y="36" fill="currentColor" font-size="10" text-anchor="middle" font-family="monospace">PAD 2</text>' +
+    '<text x="75" y="84" fill="currentColor" font-size="11" text-anchor="middle" font-family="monospace">R1  220Ω</text>' +
+  '</svg>';
+
+const SVG_L3 =
+  '<svg viewBox="0 0 260 110">' +
+    '<g '+WIRE+'><path d="M22 46h26"/><path d="M76 46h22"/><path d="M124 46h24"/><path d="M176 46h40"/></g>' +
+    '<path d="M48 46l6-11 9 22 9-22 9 22 9-22 6 11" '+WIRE+'/>' +
+    '<path d="M148 33v26l-20-13z" fill="currentColor" stroke="currentColor" stroke-width="1.4"/>' +
+    '<path d="M148 31v30" stroke="currentColor" stroke-width="2.4"/>' +
+    '<path d="M188 44l14-7M188 46l14 7" stroke="currentColor" stroke-width="1.4"/>' +
+    '<circle cx="22" cy="46" r="3.5" fill="currentColor"/>' +
+    '<text x="22" y="32" fill="currentColor" font-size="10" text-anchor="middle" font-family="monospace">VCC</text>' +
+    '<text x="228" y="32" fill="currentColor" font-size="10" text-anchor="middle" font-family="monospace">GND</text>' +
+    '<path d="M216 46h24M221 52h14M226 58h4" '+WIRE+'/>' +
+    '<text x="62" y="86" fill="currentColor" font-size="10" text-anchor="middle" font-family="monospace">R1 220Ω</text>' +
+    '<text x="150" y="86" fill="currentColor" font-size="10" text-anchor="middle" font-family="monospace">D1 LED</text>' +
+    '<text x="130" y="103" fill="currentColor" font-size="9" text-anchor="middle" opacity=".55" font-family="monospace">长脚＝阳极，接电阻一侧</text>' +
+  '</svg>';
+
+const SVG_L4 =
+  '<svg viewBox="0 0 260 120">' +
+    '<g '+WIRE+'><path d="M22 40h26"/><path d="M76 40h22"/><path d="M124 40h24"/><path d="M176 40h40"/></g>' +
+    '<path d="M48 40l6-11 9 22 9-22 9 22 9-22 6 11" '+WIRE+'/>' +
+    '<path d="M148 27v26l-20-13z" fill="currentColor" stroke="currentColor" stroke-width="1.4"/>' +
+    '<path d="M148 25v30" stroke="currentColor" stroke-width="2.4"/>' +
+    '<circle cx="22" cy="40" r="3.5" fill="currentColor"/>' +
+    '<text x="22" y="26" fill="currentColor" font-size="10" text-anchor="middle" font-family="monospace">VCC</text>' +
+    '<text x="228" y="26" fill="currentColor" font-size="10" text-anchor="middle" font-family="monospace">GND</text>' +
+    '<path d="M216 40h24M221 46h14M226 52h4" '+WIRE+'/>' +
+    '<path d="M22 40 C 70 96, 180 96, 216 40" stroke="#ff5f56" stroke-width="1.8" fill="none" stroke-dasharray="5 4"/>' +
+    '<path d="M112 82l16 16M128 82l-16 16" stroke="#ff5f56" stroke-width="2.2"/>' +
+    '<text x="120" y="112" fill="#ff5f56" font-size="9.5" text-anchor="middle" font-family="monospace">多余走线：直接连通电源两端</text>' +
+  '</svg>';
+
+const SVG_L1 =
+  '<svg viewBox="0 0 260 130">' +
+    '<g transform="translate(0,6)">' +
+      '<path d="M28 18l6-8 7 16 7-16 7 16 7-16 6 8" '+WIRE+'/>' +
+      '<text x="96" y="22" fill="currentColor" font-size="10.5" font-family="monospace">电阻：色环读阻值，无极性</text>' +
+    '</g>' +
+    '<g transform="translate(0,46)">' +
+      '<path d="M56 12v18l-16-9z" fill="currentColor"/>' +
+      '<path d="M56 10v22" stroke="currentColor" stroke-width="2.2"/>' +
+      '<path d="M64 6l8-6M64 12l10 0M64 18l8 6" stroke="currentColor" stroke-width="1.3"/>' +
+      '<text x="96" y="20" fill="currentColor" font-size="10.5" font-family="monospace">LED：长脚为正，短脚为负</text>' +
+    '</g>' +
+    '<g transform="translate(0,86)">' +
+      '<path d="M28 14h22M28 24h22" '+WIRE+'/>' +
+      '<path d="M39 4v10M39 24v10" '+WIRE+'/>' +
+      '<text x="96" y="24" fill="currentColor" font-size="10.5" font-family="monospace">电容：条纹一侧为负极</text>' +
+    '</g>' +
+  '</svg>';
+
+/* 标准 LED 点灯电路判定：VCC → R → LED(阳极→阴极) → GND */
+function circuitLedR(net){
+      const R = compOf('resistor'), D = compOf('led');
+      if(!R) return {ok:false, notes:['板上没有电阻，LED 会因过流烧毁']};
+      if(!D) return {ok:false, notes:['板上没有 LED，没有负载']};
+
+      if(!net.conn('VCC', R.pads[0].id) && !net.conn('VCC', R.pads[1].id)){
+        return {ok:false, notes:['电源正极还没有连到电阻：检查 VCC 走线是否连好、焊点是否焊好']};
+      }
+      const path = analyzePath();
+      if(!path){
+        return {ok:false, notes:['VCC 到 GND 之间没有形成通路：走线没连全，或某个焊点还是虚焊／没焊']};
+      }
+      const segs = [];
+      path.forEach(function(step){
+        if(step.edge.kind === 'comp') segs.push({ comp:step.edge.comp, from:step.edge.from, to:step.edge.to });
+      });
+      const ledSeg = segs.filter(function(x){ return x.comp === D; })[0];
+      const rSeg = segs.filter(function(x){ return x.comp === R; })[0];
+      if(!rSeg) return {ok:false, notes:['电阻被旁路了：电流没经过限流电阻，实物上 LED 会瞬间烧毁']};
+      if(!ledSeg) return {ok:false, notes:['LED 被旁路了：检查是否有走线跨接了它的两个引脚']};
+      if(ledSeg.from === 'k' && ledSeg.to === 'a'){
+        return {ok:false, notes:['LED 极性接反：电流从阴极流入，PN 结不导通，灯不会亮']};
+      }
+      if(segs.indexOf(ledSeg) < segs.indexOf(rSeg)){
+        return {ok:false, notes:['电阻接在了 LED 之后：限流电阻应接在电源与 LED 之间']};
+      }
+      return {ok:true, lit:true, notes:[]};
+    }
+
+/* 从 VCC 到 GND 找一条通路，并记录沿途经过了哪些元件的哪个引脚 */
+function analyzePath(){
+  const adj = {};
+  function add(a, b, edge){
+    if(!adj[a]) adj[a] = [];
+    adj[a].push({ to:b, edge:edge });
+  }
+  function ok(p){
+    if(!p) return true;
+    if(p.isBoardPad) return true;
+    return p.joint.q !== 'none' && p.joint.q !== 'burnt';
+  }
+  ST.traces.forEach(function(t){
+    if(ok(t.a.pad) && ok(t.b.pad)){
+      add(t.a.id, t.b.id, {kind:'trace'});
+      add(t.b.id, t.a.id, {kind:'trace'});
+    }
+  });
+  ST.comps.forEach(function(c){
+    if(c.pads.length === 2 && ok(c.pads[0]) && ok(c.pads[1])){
+      const p0 = c.pads[0], p1 = c.pads[1];
+      add(p0.id, p1.id, {kind:'comp', comp:c, from:p0.role, to:p1.role});
+      add(p1.id, p0.id, {kind:'comp', comp:c, from:p1.role, to:p0.role});
+    }
+  });
+  if(!adj['VCC']) return null;
+  const prev = {}, seen = {};
+  const queue = ['VCC'];
+  seen['VCC'] = 1;
+  while(queue.length){
+    const cur = queue.shift();
+    if(cur === 'GND') break;
+    const list = adj[cur] || [];
+    for(let i=0;i<list.length;i++){
+      const e = list[i];
+      if(!seen[e.to]){ seen[e.to] = 1; prev[e.to] = {from:cur, edge:e.edge}; queue.push(e.to); }
+    }
+  }
+  if(!seen['GND']) return null;
+  const path = [];
+  let cur = 'GND', guard = 0;
+  while(cur !== 'VCC' && prev[cur] && guard++ < 60){
+    path.push({ from:prev[cur].from, to:cur, edge:prev[cur].edge });
+    cur = prev[cur].from;
+  }
+  path.reverse();
+  return path;
+}
+
+/* ============================================================
+   23. 关卡定义
+   ============================================================ */
+const POWER_ON = true;
+
+const SVG_L0 =
+  '<svg viewBox="0 0 260 108">' +
+    '<g font-family="monospace" font-size="9.5" fill="currentColor" opacity=".8">' +
+      '<rect x="8" y="34" width="52" height="30" rx="4" stroke="currentColor" fill="none"/>' +
+      '<text x="34" y="52" text-anchor="middle">1 断电</text>' +
+      '<path d="M62 49h14" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar0)"/>' +
+      '<rect x="78" y="34" width="52" height="30" rx="4" stroke="currentColor" fill="none"/>' +
+      '<text x="104" y="52" text-anchor="middle">2 拔销</text>' +
+      '<path d="M132 49h14" stroke="currentColor" stroke-width="1.4"/>' +
+      '<rect x="148" y="34" width="52" height="30" rx="4" stroke="currentColor" fill="none"/>' +
+      '<text x="174" y="52" text-anchor="middle">3 对根部</text>' +
+      '<path d="M202 49h14" stroke="currentColor" stroke-width="1.4"/>' +
+      '<rect x="218" y="34" width="34" height="30" rx="4" stroke="currentColor" fill="none"/>' +
+      '<text x="235" y="52" text-anchor="middle">4 扫</text>' +
+      '<text x="130" y="86" text-anchor="middle" opacity=".62">顺序不可颠倒：带电灭火会触电</text>' +
+    '</g>' +
+  '</svg>';
+
+const QUIZ = {
+  safe:{
+    q:'炒菜时油锅起火，与电路起火共通的处置铁则是？',
+    a:['先泼水降温','先切断电源/火源，再灭火','先拍照留证','直接盖住等它自己灭'],
+    k:1,
+    why:'带电或带油时先断能源，再灭火；直接泼水会触电或爆燃。'
+  },
+  part:{
+    q:'只认元件时，判断 LED 极性的可靠依据是？',
+    a:['引脚长短：长脚为正','外壳颜色','焊盘大小','有没有丝印数字'],
+    k:0,
+    why:'LED 长脚是阳极（正极），灯体平面一侧是阴极。'
+  },
+  joint:{
+    q:'下面哪种做法最容易焊出虚焊？',
+    a:['烙铁同时贴住焊盘和引脚再送锡','把焊锡先熔在烙铁头上再滴上去','焊锡铺开成小丘后先撤锡丝','每焊 3 个点清洁一次烙铁头'],
+    k:1,
+    why:'焊锡必须靠焊点自身温度熔合，滴上去的锡只是"粘"在表面。'
+  },
+  circuit:{
+    q:'5V 电源点一颗 1.9V 的红光 LED，为什么必须串电阻？',
+    a:['为了好看','LED 内阻很小，不串电阻会瞬间过流烧毁','为了增加亮度','让电路看起来更复杂'],
+    k:1,
+    why:'(5−1.9)/15mA ≈ 220Ω，电阻把电流限制在 LED 能承受的范围。'
+  },
+  debug:{
+    q:'一块板通电就冒烟，第一步应该做什么？',
+    a:['继续通电观察','立刻断电，再查 VCC 与 GND 之间有没有低阻通路','把元件全拆了','加大电流试试'],
+    k:1,
+    why:'先断电再排查，是所有电气故障处置的第一原则。'
+  }
+};
+
+const LEVELS = [
+  {
+    name:'安全与工具', sub:'灭火 · 用电', free:false,
+    goal:'先认识电烙铁与灭火器：把温度调进安全区间，再完成一次「桌面小火情」的完整处置演练。',
+    schematic: SVG_L0,
+    knowledge:
+      '<strong>动手之前先认这三样</strong>' +
+      '<div class="kv"><b>电烙铁</b><span>有铅锡丝用 320–350℃，无铅 350–380℃。温度越高越好焊是错觉，高温只会烤坏焊盘。</span></div>' +
+      '<div class="kv"><b>助焊剂</b><span>去掉金属表面氧化层、帮助焊锡铺展。松香芯焊锡丝里就自带。</span></div>' +
+      '<div class="kv"><b>灭火器</b><span>电气火灾用二氧化碳或干粉。顺序：断电 → 拔销 → 对准根部 → 扫射。</span></div>' +
+      '<div class="kv"><b>铁则</b><span>先断电再灭火。带电灭火既灭不干净，也可能触电。</span></div>',
+    doneText:'温度和灭火流程都过了，可以上板子了。',
+    summary:['有铅锡丝 320–350℃ 就够，别追求高温','助焊剂负责去氧化，不是"胶水"','灭火四步：断电、拔销、对根部、扫射'],
+    setup:function(){ createPowerPads(false); },
+    quiz: QUIZ.safe,
+    steps:[
+      { text:'把烙铁温度调到 340–360℃',
+        tip:'拖底部滑杆。太低焊锡不流动，太高会烤坏焊盘。',
+        target:function(){ return {dom:'#tempRange'}; },
+        done:function(){ return ST.temp >= 335 && ST.temp <= 365; } },
+      { text:'火情演练：先切断电源',
+        tip:'桌上起了一小片火。第一步永远是断电，点底部的「断电」。',
+        enter:function(){ startDrill(); },
+        target:function(){ return {dom:'#btnCut'}; },
+        done:function(){ return EM.cut === true; } },
+      { text:'拿起灭火器，拔掉保险销',
+        tip:'点左侧工具里的「灭火器」。保险销不拔，压把是按不动的。',
+        target:function(){ return {dom:'[data-mode="ext"]'}; },
+        done:function(){ return EM.pin === true; } },
+      { text:'喷嘴对准火焰根部',
+        tip:'在 3D 里点火苗下方那块地方 —— 喷火苗尖是没用的。',
+        target:function(){ return {pos:{x:EM.pos.x, z:EM.pos.z}}; },
+        done:function(){ return EM.aimed === true; } },
+      { text:'按住鼠标左右扫射，把火扑灭',
+        tip:'按住左键别松手，对着火焰根部扫大约 1.2 秒，进度满了火就灭。',
+        target:function(){ return {pos:{x:EM.pos.x, z:EM.pos.z}}; },
+        done:function(){ return ST.drillDone === true; } }
+    ]
+  },
+  {
+    name:'认识元件', sub:'元件识别', free:false,
+    goal:'在元件库里依次打开电阻、LED、电解电容的说明卡，建立「长相 — 功能 — 极性」的对应关系。',
+    schematic: SVG_L1,
+    knowledge:
+      '<strong>怎么认一个元件</strong>' +
+      '<div class="kv"><b>看封装</b><span>直插件看引脚数量和间距，色环电阻、LED、电解电容是最常见的三件。</span></div>' +
+      '<div class="kv"><b>看极性</b><span>电阻无极性；LED 长脚为正；电解电容白色条纹为负。接反会不亮、鼓包。</span></div>' +
+      '<div class="kv"><b>看参数</b><span>色环读阻值，元件本体上的丝印读型号，比如 NE555、S8050。</span></div>',
+    doneText:'你已经能认出实验台上最常用的三种元件。',
+    summary:['色环电阻无极性，靠色环读阻值','LED 长脚为阳极，短脚为阴极','电解电容有极性，条纹一侧接负极'],
+    setup:function(){},
+    quiz: QUIZ.part,
+    steps:[
+      { text:'点开「电阻」的说明卡',
+        tip:'在左侧元件库里点一下「电阻」，右侧知识卡会切换成它的说明。',
+        target:function(){ return {dom:'[data-type="resistor"]'}; },
+        done:function(){ return !!ST.seenTypes.resistor; } },
+      { text:'点开「LED」的说明卡',
+        tip:'LED 是有极性的，注意看它的引脚说明。',
+        target:function(){ return {dom:'[data-type="led"]'}; },
+        done:function(){ return !!ST.seenTypes.led; } },
+      { text:'点开「电解电容」的说明卡',
+        tip:'电解电容装反了会鼓包，这在后面焊接关会亲眼看到。',
+        target:function(){ return {dom:'[data-type="capacitor"]'}; },
+        done:function(){ return !!ST.seenTypes.capacitor; } }
+    ]
+  },
+  {
+    name:'焊点基本功', sub:'空焊盘 · 清洁', free:false,
+    goal:'在没有元件的情况下，先把「加热—送锡—撤离」练成肌肉记忆，并学会清洁烙铁头。',
+    schematic: SVG_L2,
+    knowledge:
+      '<strong>一个合格焊点的四个动作</strong>' +
+      '<div class="kv"><b>1</b><span>烙铁头同时贴住焊盘和引脚，预热 1 秒。</span></div>' +
+      '<div class="kv"><b>2</b><span>把焊锡丝送到焊盘与引脚的交接处，不要直接怼在烙铁头上。</span></div>' +
+      '<div class="kv"><b>3</b><span>焊锡铺开成小丘状后先撤锡丝，再顺着引脚方向撤烙铁。</span></div>' +
+      '<div class="kv"><b>4</b><span>全程不超过 3 秒，焊点应光亮、呈锥形包住引脚。</span></div>' +
+      '<div class="kv"><b>清洁</b><span>每焊 3–5 个点擦一次烙铁头。氧化层会挡住热量，越焊越难焊。</span></div>',
+    doneText:'空焊盘都能焊成这样，插上元件也不会差。',
+    summary:['先预热再送锡，而不是把锡堆在烙铁上','焊锡铺成小丘就撤，别反复补','每焊 3–5 个点清洁一次烙铁头'],
+    setup:function(){
+      createPowerPads(false);
+      addComponent('testpad', 0, 0, 0, true);
+    },
+    quiz: QUIZ.joint,
+    steps:[
+      { text:'选择「焊接」工具',
+        tip:'左侧工具里的「焊接」，然后按住焊盘不放开始加热。',
+        target:function(){ return {dom:'[data-mode="solder"]'}; },
+        done:function(){ return ST.mode === 'solder'; } },
+      { text:'把两个焊盘都焊成合格焊点',
+        tip:'按住焊盘：先加热到 52% 以上再送锡，松手前看锡量是否适量。',
+        target:function(){
+          const c = compOf('testpad');
+          if(!c) return {pos:{x:0,z:0}};
+          const bad = c.pads.filter(function(p){ return p.joint.q !== 'good'; });
+          return {pos: bad.length ? {x:bad[0].world.x, z:bad[0].world.z} : {x:0,z:0}};
+        },
+        done:function(){
+          const c = compOf('testpad');
+          return !!c && c.pads.length === 2 && c.pads.every(function(p){ return p.joint.q === 'good'; });
+        } },
+      { text:'用「清洁」擦一下烙铁头',
+        tip:'连续焊接后烙铁头会氧化，点工具里的「清洁」把它擦干净。',
+        target:function(){ return {dom:'[data-mode="clean"]'}; },
+        done:function(){ return ST.cleanedOnce === true; } }
+    ]
+  },
+  {
+    name:'LED 点灯电路', sub:'设计 · 布线 · 焊接', free:false,
+    goal:'按原理图放置电阻与 LED，用铜箔走线把 VCC → 电阻 → LED → GND 依次连起来，全部焊好后通电点亮。',
+    schematic: SVG_L3,
+    knowledge:
+      '<strong>为什么要串一个电阻</strong>' +
+      '<div class="kv"><b>限流</b><span>LED 内阻很小，直接接 5V 会瞬间过流烧毁，必须串联电阻限流。</span></div>' +
+      '<div class="kv"><b>算法</b><span>(5V − 1.9V) ÷ 15mA ≈ 220Ω，就是这颗电阻的来历。</span></div>' +
+      '<div class="kv"><b>走线</b><span>同一层的铜箔不能交叉，交叉就是短路；需要跨越时应换层或绕行。</span></div>' +
+      '<div class="kv"><b>极性</b><span>电流必须从阳极流向阴极，接反了二极管不导通，灯不亮。</span></div>',
+    doneText:'电路一次点亮，说明设计、布线、焊接三个环节都站得住。',
+    summary:['LED 必须串限流电阻','铜箔走线不能交叉','电流方向：VCC → 电阻 → LED 阳极 → 阴极 → GND'],
+    setup:function(){
+      createPowerPads(true);
+      showFootprint('resistor', -3.5, 0, 'R1');
+      showFootprint('led', 2.5, 0, 'D1');
+    },
+    circuit: circuitLedR,
+    quiz: QUIZ.circuit,
+    steps:[
+      { text:'把电阻放进 R1 丝印框',
+        tip:'先放电阻，它是限流元件。',
+        target:function(){ return {pos:{x:-3.5,z:0}}; },
+        done:function(){ const c = compOf('resistor'); return !!c && Math.hypot(c.x+3.5, c.z) < 1.5; } },
+      { text:'把 LED 放进 D1 丝印框',
+        tip:'注意 LED 的长脚（阳极）朝左，要接电阻那一侧。',
+        target:function(){ return {pos:{x:2.5,z:0}}; },
+        done:function(){ const c = compOf('led'); return !!c && Math.hypot(c.x-2.5, c.z) < 1.5; } },
+      { text:'用铜箔连通 VCC → 电阻 → LED → GND',
+        tip:'选「走线」工具：点左下 VCC 金环，再点电阻左脚；然后电阻右脚 → LED 左脚；最后 LED 右脚 → 右下 GND。分段绕行也行，只要铜箔连通就算连上。',
+        target:function(){
+          const w = wiringState();
+          if(!w) return null;
+          const V = boardPad('VCC'), G = boardPad('GND');
+          if(!w.vccOk && V){
+            const P = w.R.pads;
+            const d0 = Math.hypot(P[0].world.x-V.world.x, P[0].world.z-V.world.z);
+            const d1 = Math.hypot(P[1].world.x-V.world.x, P[1].world.z-V.world.z);
+            return {pos:midWorld(V.world, (d0 <= d1 ? P[0] : P[1]).world)};
+          }
+          if(!w.midOk){
+            const Q = w.D.pads;
+            const d0 = Math.hypot(Q[0].world.x-w.rOther.world.x, Q[0].world.z-w.rOther.world.z);
+            const d1 = Math.hypot(Q[1].world.x-w.rOther.world.x, Q[1].world.z-w.rOther.world.z);
+            return {pos:midWorld(w.rOther.world, (d0 <= d1 ? Q[0] : Q[1]).world)};
+          }
+          if(!w.gndOk && G) return {pos:midWorld(w.dOther.world, G.world)};
+          return null;
+        },
+        done:function(){
+          const w = wiringState();
+          return !!(w && w.ok);
+        } },
+      { text:'把四个焊盘全部焊好',
+        tip:'每个焊点都要加热到位、焊锡适量，不要连锡。',
+        target:function(){
+          const R = compOf('resistor'), D = compOf('led');
+          const pads = [].concat(R?R.pads:[], D?D.pads:[]);
+          const bad = pads.filter(function(p){ return p.joint.q !== 'good'; });
+          return bad.length ? {pos:{x:bad[0].world.x, z:bad[0].world.z}} : null;
+        },
+        done:function(){
+          const R = compOf('resistor'), D = compOf('led');
+          if(!R || !D) return false;
+          const pads = R.pads.concat(D.pads);
+          return pads.length === 4 && pads.every(function(p){ return p.joint.q === 'good'; });
+        } },
+      { text:'按下「通电测试」，点亮 LED',
+        tip:'电路无误时，LED 会亮起；如果有短路会立刻冒烟。',
+        target:function(){ return {dom:'#btnPower'}; },
+        done:function(){ return ST.ledLit === true; } }
+    ]
+  },
+  {
+    name:'故障排查', sub:'短路 · 起火 · 虚焊', free:false, alarm:true,
+    goal:'这块板子通电就会起火。先按灭火四步控制现场，再找出多余的走线、处理虚焊，让它重新正常工作。',
+    schematic: SVG_L4,
+    circuit: circuitLedR,
+    knowledge:
+      '<strong>排故顺序：先看电源，再看通路</strong>' +
+      '<div class="kv"><b>短路</b><span>VCC 与 GND 之间电阻接近 0，通电瞬间大电流、冒烟起火。</span></div>' +
+      '<div class="kv"><b>虚焊</b><span>焊锡没熔合，电路时通时断，表现为灯闪、设备随机重启。</span></div>' +
+      '<div class="kv"><b>处置</b><span>起火先断电再灭火；之后用删除工具移除可疑走线，再逐段验证。</span></div>',
+    doneText:'你排掉了这块板上全部两处故障。真实维修里，这就是最值钱的能力。',
+    summary:['短路的特征是「通电即冒烟」，先查电源两端','起火处置：断电 → 拔销 → 对根部 → 扫射','排故要断电操作，改一处验一处'],
+    setup:function(){
+      createPowerPads(true);
+      const R = addComponent('resistor', -3.5, 0, 0, true);
+      const D = addComponent('led', 2.5, 0, 0, true);
+      R.pads.forEach(function(p){ p.joint.q = 'good'; p.joint.solder = 0.8; updateJointVisual(p); });
+      D.pads.forEach(function(p){ p.joint.q = 'good'; p.joint.solder = 0.8; updateJointVisual(p); });
+      addTrace({id:'VCC', pos:boardPad('VCC').world.clone(), pad:boardPad('VCC')}, makeNodeFromPad(R.pads[0]));
+      addTrace(makeNodeFromPad(R.pads[1]), makeNodeFromPad(D.pads[0]));
+      addTrace(makeNodeFromPad(D.pads[1]), {id:'GND', pos:boardPad('GND').world.clone(), pad:boardPad('GND')});
+      addTrace({id:'VCC', pos:boardPad('VCC').world.clone(), pad:boardPad('VCC')},
+               {id:'GND', pos:boardPad('GND').world.clone(), pad:boardPad('GND')});
+      R.pads[1].joint.q = 'cold';
+      R.pads[1].joint.solder = 0.55;
+      updateJointVisual(R.pads[1]);
+      log('载入故障板：3 段正常走线 + 1 段异常走线','warn');
+    },
+    quiz: QUIZ.debug,
+    steps:[
+      { text:'先通电，看清故障现象',
+        tip:'不要急着拆，先看清故障表现：冒烟、起火、还是灯不亮。',
+        target:function(){ return {dom:'#btnPower'}; },
+        done:function(){ return ST.sawError === true || ST.ledLit === true; } },
+      { text:'切断电源并扑灭火情',
+        tip:'点「立即处置」后按右侧四步走：断电 → 灭火器拔销 → 对准根部 → 按住扫射。',
+        target:function(){ return EM.active ? {pos:{x:EM.pos.x, z:EM.pos.z}} : {dom:'#btnCut'}; },
+        done:function(){ return ST.stats.shocks > 0 && !EM.active && EM.aimed === true; } },
+      { text:'删掉那条多余的短路走线',
+        tip:'选「删除」工具，点中那条从 VCC 斜着连到 GND 的走线。',
+        target:function(){
+          const t = ST.shortTrace;
+          if(!t) return {pos:{x:0,z:0}};
+          const m = midOf(t);
+          return {pos:{x:m.x, z:m.z}};
+        },
+        done:function(){ return findShortTrace() === null && !crossings.length; } },
+      { text:'处理电阻右脚的虚焊点',
+        tip:'先用删除工具清掉这个焊盘上的旧锡，再用焊接工具重新焊一次。',
+        target:function(){
+          const R = compOf('resistor');
+          return R ? {pos:{x:R.pads[1].world.x, z:R.pads[1].world.z}} : null;
+        },
+        done:function(){
+          const R = compOf('resistor');
+          return !!R && R.pads[1].joint.q === 'good';
+        } },
+      { text:'再次通电，确认电路恢复正常',
+        tip:'短路已排除、虚焊已补好，这次应该一次点亮。',
+        target:function(){ return {dom:'#btnPower'}; },
+        done:function(){ return ST.ledLit === true; } }
+    ]
+  },
+  {
+    name:'自由练习', sub:'自由设计', free:true,
+    goal:'空白板上自由发挥：任意放置元件、自己布线、随手焊接，所有错误都会按真实后果呈现，没有步骤限制。',
+    schematic:'<svg viewBox="0 0 260 70"><text x="130" y="30" fill="currentColor" font-size="11" text-anchor="middle" font-family="monospace" opacity=".7">自由布线 · 无标准答案</text><path d="M40 48h180" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity=".4"/></svg>',
+    knowledge:
+      '<strong>自由练习建议</strong>' +
+      '<div class="kv"><b>短路</b><span>故意画一条跨接 VCC 与 GND 的走线再通电，走一遍完整灭火流程。</span></div>' +
+      '<div class="kv"><b>连锡</b><span>给相邻两个焊盘都上过量的锡，看看锡桥会怎样。</span></div>' +
+      '<div class="kv"><b>过热</b><span>把温度拉到 410℃ 一直烤同一个焊盘，试试焊盘脱落。</span></div>',
+    setup:function(){ createPowerPads(true); },
+    steps:[]
+  }
+];
+
+/* 关卡 3 需要的三段连接 */
+function copperRep(){
+  const parent = {};
+  function find(x){
+    if(parent[x] === undefined) parent[x] = x;
+    while(parent[x] !== x){ parent[x] = parent[parent[x]]; x = parent[x]; }
+    return x;
+  }
+  ST.traces.forEach(function(t){
+    const ra = find(t.a.id), rb = find(t.b.id);
+    if(ra !== rb) parent[ra] = rb;
+  });
+  return function(id){ return find(id); };
+}
+
+/* 返回 VCC→R→LED→GND 三段是否都已经用铜箔接通 */
+function wiringState(){
+  const R = compOf('resistor'), D = compOf('led');
+  if(!R || !D || R.pads.length < 2 || D.pads.length < 2) return null;
+  const rep = copperRep();
+  const P = R.pads, Q = D.pads;
+  const vccOnP0 = rep('VCC') === rep(P[0].id);
+  const vccOnP1 = rep('VCC') === rep(P[1].id);
+  const vccPad = vccOnP0 ? P[0] : P[1];
+  const vccOther = vccOnP0 ? P[1] : P[0];
+  const midOnQ0 = rep(vccOther.id) === rep(Q[0].id);
+  const midOnQ1 = rep(vccOther.id) === rep(Q[1].id);
+  const midPad = midOnQ0 ? Q[0] : Q[1];
+  const dOther = midOnQ0 ? Q[1] : Q[0];
+  const gndOk = rep(dOther.id) === rep('GND');
+  return {
+    vccOk: vccOnP0 || vccOnP1, midOk: midOnQ0 || midOnQ1, gndOk: gndOk,
+    ok: (vccOnP0 || vccOnP1) && (midOnQ0 || midOnQ1) && gndOk,
+    R: R, D: D, vccPad: vccPad, rOther: vccOther, dMid: midPad, dOther: dOther
+  };
+}
+
+function midWorld(a, b){
+  return { x:(a.x + b.x)/2, z:(a.z + b.z)/2 };
+}
+
+function requiredLinks(){
+  const R = compOf('resistor'), D = compOf('led');
+  if(!R || !D) return [];
+  return [
+    ['VCC', R.pads[0].id],
+    [R.pads[1].id, D.pads[0].id],
+    [D.pads[1].id, 'GND']
+  ];
+}
+function nearestFree(point, r){
+  r = (r === undefined ? 0.7 : r);
+  let best = null, bd = r;
+  ST.frees.forEach(function(f){
+    const d = Math.hypot(f.pos.x - point.x, f.pos.z - point.z);
+    if(d < bd){ bd = d; best = f; }
+  });
+  return best;
+}
+
+function nearestPad(point, r){
+  r = (r === undefined ? 0.85 : r);
+  let best = null, bd = r;
+  ST.boardPads.forEach(function(p){
+    const d = Math.hypot(p.world.x - point.x, p.world.z - point.z);
+    if(d < bd){ bd = d; best = p; }
+  });
+  ST.comps.forEach(function(c){
+    c.pads.forEach(function(p){
+      const d = Math.hypot(p.world.x - point.x, p.world.z - point.z);
+      if(d < bd){ bd = d; best = p; }
+    });
+  });
+  return best;
+}
+
+function positionOfNode(id){
+  for(let i=0;i<ST.boardPads.length;i++) if(ST.boardPads[i].id===id) return ST.boardPads[i].world;
+  for(let i=0;i<ST.comps.length;i++){
+    const pads = ST.comps[i].pads;
+    for(let j=0;j<pads.length;j++) if(pads[j].id===id) return pads[j].world;
+  }
+  return null;
+}
+
+/* ============================================================
+   24. 步骤引擎 / 引导
+   ============================================================ */
+function evaluate(){
+  const lv = LEVELS[ST.levelIndex];
+  if(!lv) return;
+  if(lv.steps && lv.steps.length){
+    let guard = 0;
+    while(ST.step < lv.steps.length){
+      const s = lv.steps[ST.step];
+      let ok = false;
+      try{ ok = s.done ? !!s.done() : false; }catch(err){ ok = false; }
+      if(!ok || guard++ > 10) break;
+      log('完成：'+s.text,'ok');
+      playTone(720,0.05,0.035);
+      ST.step++;
+    }
+  }
+  stepEnter();
+  refreshHud();
+  updateGuide();
+  if(lv.steps && lv.steps.length && ST.step >= lv.steps.length && !ST.doneLevels[ST.levelIndex]){
+    ST.doneLevels[ST.levelIndex] = true;
+    renderLevelList();
+    const idx = ST.levelIndex;
+    setTimeout(function(){
+      if(ST.levelIndex === idx) showWin(LEVELS[idx]);
+    }, 420);
+  }
+}
+
+function updateGuide(){
+  const lv = LEVELS[ST.levelIndex];
+  $$('.guide-dom').forEach(function(el){ el.classList.remove('guide-dom'); });
+  if(!lv || !lv.steps || !lv.steps.length || ST.step >= lv.steps.length){
+    setArrow(null);
+    return;
+  }
+  const st = lv.steps[ST.step];
+  let tg = null;
+  try{ tg = st.target ? st.target() : null; }catch(err){ tg = null; }
+  if(tg && tg.pos && !ST.frozen){
+    setArrow(new THREE.Vector3(tg.pos.x, 0, tg.pos.z), lv.alarm ? 0xff8a5c : 0xffb340);
+  } else if(tg && tg.dom){
+    setArrow(null);
+    const el = $(tg.dom);
+    if(el) el.classList.add('guide-dom');
+  } else {
+    setArrow(null);
+  }
+}
+
+/* ============================================================
+   25. 界面渲染
+   ============================================================ */
+function renderLevelList(){
+  const wrap = $('#levelList');
+  wrap.innerHTML = '';
+  LEVELS.forEach(function(lv,i){
+    const b = document.createElement('button');
+    b.className = 'lv' + (i===ST.levelIndex?' on':'') + (ST.doneLevels[i]?' done':'');
+    b.innerHTML = '<span class="no">'+(ST.doneLevels[i]?'✓':('0'+(i+1)))+'</span>' +
+      '<span><span class="nm">'+lv.name+'</span><span class="sub">'+lv.sub+'</span></span>';
+    b.addEventListener('click', function(){ loadLevel(i); });
+    wrap.appendChild(b);
+  });
+}
+
+const ICONS = {
+  resistor:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12h4l2-6 3 12 3-12 3 12 2-6h3"/></svg>',
+  led:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 4v16" /><path d="M8 6l10 6-10 6z" fill="currentColor" stroke="none"/><path d="M18 5l3-2M19 9h4M18 13l3 2"/></svg>',
+  capacitor:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M8 6h8M8 12h8"/></svg>',
+  diode:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h5M15 12h5"/><path d="M9 6l6 6-6 6z" fill="currentColor" stroke="none"/><path d="M15 6v12"/></svg>',
+  transistor:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M8 7v10M8 12h6M14 8v8"/></svg>',
+  chip:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 6V3M15 6V3M9 18v3M15 18v3M6 9H3M6 15H3M18 9h3M18 15h3"/></svg>',
+  header:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="9" width="18" height="7" rx="1"/><path d="M7 9V5M12 9V5M17 9V5"/></svg>',
+  select:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 3l14 8-6 1.5L10 19z"/></svg>',
+  solder:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 3l6 6-8 8H7v-6z"/><path d="M3 21l3-3"/></svg>',
+  wire:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17h4l3-10 4 10h7"/><circle cx="3" cy="17" r="1.6" fill="currentColor"/><circle cx="21" cy="17" r="1.6" fill="currentColor"/></svg>',
+  erase:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  clean:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M4 14h16M8 10V6h8v4"/></svg>',
+  ext:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="8" height="13" rx="2"/><path d="M12 8V4M9 4h6M16 11h4M6 11H3"/></svg>'
+};
+
+function renderLib(){
+  const wrap = $('#libGrid');
+  wrap.innerHTML = '';
+  LIB_ORDER.forEach(function(type){
+    const def = DEFS[type];
+    const b = document.createElement('button');
+    b.className = 'lib-item';
+    b.dataset.type = type;
+    b.innerHTML = ICONS[type] + '<span>'+def.name+'<small>'+def.en+'</small></span>';
+    b.addEventListener('click', function(){
+      ST.seenTypes[type] = true;
+      showCompInfo(type);
+      setMode('place', type);
+      toast('已选中 '+def.name+'，点击板面放置','');
+      evaluate();
+    });
+    wrap.appendChild(b);
+  });
+}
+
+function renderTools(){
+  const wrap = $('#toolRow');
+  const tools = [
+    ['select','选择', ICONS.select],
+    ['solder','焊接', ICONS.solder],
+    ['wire','走线', ICONS.wire],
+    ['delete','删除', ICONS.erase],
+    ['clean','清洁', ICONS.clean],
+    ['ext','灭火器', ICONS.ext]
+  ];
+  wrap.innerHTML = '';
+  tools.forEach(function(t){
+    const b = document.createElement('button');
+    b.className = 'tool' + (ST.mode===t[0]?' on':'');
+    b.dataset.mode = t[0];
+    b.innerHTML = t[2] + '<span>'+t[1]+'</span>';
+    b.addEventListener('click', function(){
+      setMode(t[0]);
+      if(t[0]==='wire') toast('走线：点一个焊盘作为起点，再点另一个焊盘','');
+      if(t[0]==='solder') toast('焊接：按住焊盘不放，先加热再上锡','');
+      if(t[0]==='clean'){
+        ST.dirty = 0; ST.cleanedOnce = true;
+        ST.comps.forEach(function(c){
+          c.pads.forEach(function(q){
+            if(q.joint.q === 'cold' && q.joint.solder > 0.15){ q.joint.peak = 0; }
+          });
+        });
+        toast('烙铁头已清洁，氧化物擦掉了','ok');
+        TA.say('这就对了，每焊 3–5 个点擦一次，传热才稳。');
+        log('清洁烙铁头，去除氧化层','ok');
+        evaluate();
+      }
+      if(t[0]==='ext') extinguisherPick();
+    });
+    wrap.appendChild(b);
+  });
+}
+
+function showCompInfo(type){
+  const def = DEFS[type];
+  if(def.quip) TA.say(def.quip, { joke:true });
+  $('#knowledge').innerHTML =
+    '<strong>'+def.name+' · '+def.en+(def.nick ? ' · '+def.nick : '')+'</strong>' +
+    '<div class="kv"><b>功能</b><span>'+def.info.功能+'</span></div>' +
+    '<div class="kv"><b>引脚</b><span>'+def.info.引脚+'</span></div>' +
+    '<div class="kv"><b>参数</b><span>'+def.info.参数+'</span></div>' +
+    '<div class="kv"><b>焊接</b><span>'+def.info.焊接+'</span></div>' +
+    '<div class="kv"><b>操作</b><span>点击板面放置；选中后按 R 可旋转 90°。</span></div>';
+}
+
+function renderGoal(lv){
+  $('#goalTitle').textContent = lv.name;
+  $('#goalText').textContent = lv.goal;
+}
+function renderSchematic(lv){ $('#schematic').innerHTML = lv.schematic || ''; }
+function renderKnowledge(lv){ $('#knowledge').innerHTML = lv.knowledge || ''; }
+
+function refreshHud(){
+  const lv = LEVELS[ST.levelIndex];
+  const total = lv.steps ? lv.steps.length : 0;
+  if(!total){
+    $('#hudK').textContent = 'FREE MODE';
+    $('#hudStep').textContent = '自由练习：自己设计一块电路板';
+    $('#hudHint').innerHTML = '从左侧挑元件放到板上，用「走线」连接，再用「焊接」上锡，最后点 <em>通电测试</em>。';
+    $('#hudProg').style.width = '0%';
+    renderSteps(lv);
+    return;
+  }
+  const done = Math.min(ST.step, total);
+  $('#hudK').textContent = 'STEP ' + String(Math.min(ST.step+1,total)).padStart(2,'0') + ' / ' + String(total).padStart(2,'0');
+  if(ST.step >= total){
+    $('#hudStep').textContent = '本关步骤已全部完成';
+    $('#hudHint').textContent = '可以点「再练一次」继续熟悉流程。';
+  } else {
+    $('#hudStep').textContent = lv.steps[ST.step].text;
+    $('#hudHint').innerHTML = lv.steps[ST.step].tip || '';
+  }
+  $('#hudProg').style.width = (done/total*100).toFixed(1) + '%';
+  renderSteps(lv);
+}
+
+function renderSteps(lv){
+  const wrap = $('#stepList');
+  wrap.innerHTML = '';
+  if(!lv.steps || !lv.steps.length){
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="dot">∞</span><span class="tx">自由练习，无固定步骤</span>';
+    wrap.appendChild(li);
+    return;
+  }
+  lv.steps.forEach(function(s,i){
+    const li = document.createElement('li');
+    li.className = i < ST.step ? 'done' : (i === ST.step ? 'cur' : '');
+    li.innerHTML = '<span class="dot">'+(i<ST.step?'✓':(i+1))+'</span><span class="tx">'+s.text+'</span>';
+    wrap.appendChild(li);
+  });
+}
+
+/* ============================================================
+   26. 关卡装载
+   ============================================================ */
+function loadLevel(i){
+  ST.levelIndex = clamp(i, 0, LEVELS.length-1);
+  ST.step = 0;
+  ST.powered = false; ST.ledLit = false; ST.sawError = false;
+  ST.soldering = null; ST.hoverPad = null; ST.wireStart = null;
+  ST.shortTrace = null; ST.powerRuns = 0;
+  ST.stats = { good:0, bad:0, shocks:0 };
+  ST.dirty = 0; ST.cleanedOnce = false; ST.drillDone = false;
+  ST.seenTypes = {};
+  ST.emergency = false; ST._entered = null;
+  EM.active = false; EM.cut = false; EM.pin = false; EM.aimed = false; EM.spray = 0;
+  const ep = $('#emgPanel'); if(ep) ep.hidden = true;
+  const cb2 = $('#btnCut'); if(cb2){ cb2.disabled = true; cb2.classList.remove('alarm'); }
+  document.body.classList.remove('emergency');
+  closeOverlay();
+  ST.frozen = false;
+  clearBoard();
+  clearFootprints();
+  createPowerPads(false);
+  const lv = LEVELS[ST.levelIndex];
+  try{ if(lv.setup) lv.setup(); }catch(err){ console.warn(err); }
+  renderLevelList();
+  renderGoal(lv);
+  renderSchematic(lv);
+  renderKnowledge(lv);
+  setMode('select');
+  setLeds(0);
+  setView('bench');
+  clearEffects();
+  refreshHud();
+  updateGuide();
+  stepEnter();
+  updateStatus();
+  renderMistakes();
+}
+
+/* ============================================================
+   27. 事件绑定
+   ============================================================ */
+$('#btnPower').addEventListener('click', function(){ runPowerTest(); });
+$('#btnCut').addEventListener('click', function(){ cutPower(); });
+$('#btnTeach').addEventListener('click', function(){ setTeachMode(!ST.teachMode); });
+$('#taHide').addEventListener('click', function(){ TA.hide(); });
+$('#tipOff').addEventListener('click', function(){ document.body.classList.add('tip-off'); });
+$('#btnReset').addEventListener('click', function(){ loadLevel(ST.levelIndex); toast('已重置本关',''); });
+$('#btnHint').addEventListener('click', function(){
+  const lv = LEVELS[ST.levelIndex];
+  if(!lv.steps || !lv.steps.length){ toast('自由练习没有固定步骤，大胆试错就行',''); return; }
+  if(ST.step >= lv.steps.length){ toast('本关步骤已经全部完成','ok'); return; }
+  const s = lv.steps[ST.step];
+  toast(s.tip || s.text, '');
+  log('提示：' + (s.tip || s.text), '');
+  updateGuide();
+  arrow.mat.emissiveIntensity = 1.6;
+  setTimeout(function(){ arrow.mat.emissiveIntensity = 0.85; }, 700);
+});
+$('#btnPrev').addEventListener('click', function(){
+  const lv = LEVELS[ST.levelIndex];
+  if(!lv.steps || !lv.steps.length) return;
+  ST.step = Math.max(0, ST.step-1);
+  refreshHud(); updateGuide();
+  toast('已回到上一步的引导','');
+});
+$('#tempRange').addEventListener('input', function(e){
+  ST.temp = parseInt(e.target.value, 10);
+  $('#tempOut').textContent = ST.temp + '℃';
+  $('#gTemp').innerHTML = ST.temp + '<small>℃</small>';
+  const pct = (ST.temp-260)/(420-260)*100;
+  $('#gTempBar').style.width = Math.max(4, Math.min(100, pct)) + '%';
+  evaluate();
+});
+$('#btnSound').addEventListener('click', function(){
+  ST.soundOn = !ST.soundOn;
+  this.classList.toggle('off', !ST.soundOn);
+  toast(ST.soundOn ? '音效已开启' : '音效已关闭','');
+});
+$('#btnPanels').addEventListener('click', function(){
+  $('#leftPanel').classList.toggle('open');
+  $('#rightPanel').classList.toggle('open');
+});
+$$('#viewSeg button').forEach(function(b){
+  b.addEventListener('click', function(){
+    $$('#viewSeg button').forEach(function(x){ x.classList.remove('on'); });
+    b.classList.add('on');
+    setView(b.dataset.view);
+  });
+});
+window.addEventListener('keydown', function(e){
+  if(e.key === 'r' || e.key === 'R'){ rotateSelected(); }
+  if(e.key === 'Escape'){ setMode('select'); closeOverlay(); ST.frozen = false; }
+  if(e.key === '1'){ setMode('solder'); }
+  if(e.key === '2'){ setMode('wire'); }
+});
+
+/* ============================================================
+   28. 主循环
+   ============================================================ */
+let lastT = performance.now();
+let hudTick = 0;
+
+function loop(){
+  requestAnimationFrame(loop);
+  const t = performance.now();
+  let dt = (t - lastT)/1000;
+  lastT = t;
+  if(dt > 0.06) dt = 0.06;
+
+  updateCameraSmooth(dt);
+  if(ST.soldering) updateSolder(dt);
+  updateParticles(dt);
+  updateSpray(dt);
+  updateArrow(t/1000);
+
+  /* 兜底轮询：状态满足了就推进步骤，避免某些操作没触发 evaluate 时卡住 */
+  hudTick += dt;
+  if(hudTick > 0.7){
+    hudTick = 0;
+    const lvNow = LEVELS[ST.levelIndex];
+    if(!ST.frozen && lvNow && lvNow.steps && lvNow.steps.length && ST.step < lvNow.steps.length){
+      const stNow = lvNow.steps[ST.step];
+      let okNow = false;
+      try{ okNow = stNow && stNow.done ? !!stNow.done() : false; }catch(err){ okNow = false; }
+      if(okNow) evaluate();
+    }
+  }
+
+  /* 烙铁跟随 */
+  if(ST.mode === 'solder' && !ST.frozen){
+    const p = ST.hoverPad || (ST.soldering && ST.soldering.pad);
+    if(p && !p.isBoardPad){
+      ironTarget.set(p.world.x, 0.04, p.world.z);
+      if(!ironInit){ iron.position.copy(ironTarget); ironInit = true; }
+      iron.position.lerp(ironTarget, 1-Math.exp(-14*dt));
+      iron.visible = true;
+    }
+    const tipMat = iron.userData.tipMat;
+    tipMat.emissiveIntensity = ST.soldering ? 0.5 + Math.min(1, ST.soldering.heat)*1.8 : 0.18;
+    if(ST.soldering && ST.soldering.heat > 0.6 && Math.random() < 0.35){
+      spawnParticle(new THREE.Vector3(ironTarget.x, 0.25, ironTarget.z), {
+        color:0xb9c2c8, size:0.16, opacity:0.3, ttl:0.9,
+        vy:0.5, vx:rnd(-0.1,0.1), vz:rnd(-0.1,0.1), grow:1.2
+      });
+    }
+  }
+
+  /* 仪表 */
+  if(ST.soldering){
+    const s = ST.soldering;
+    $('#gHeat').innerHTML = Math.round(s.heat*100) + '<small>%</small>';
+    $('#gHeatBar').style.width = (s.heat*100).toFixed(0) + '%';
+    $('#gTin').innerHTML = (s.solder*1.2).toFixed(1) + '<small>mm³</small>';
+    $('#gTinBar').style.width = Math.min(100, s.solder/1.5*100).toFixed(0) + '%';
+  }
+
+  /* LED 发光 */
+  const tt = t/1000;
+  ST.comps.forEach(function(c){
+    if(c.type !== 'led') return;
+    const g = c.group.userData;
+    if(!g || !g.lens) return;
+    let inten = 0;
+    if(c.lit > 0){
+      const base = c.lit === 2 ? 2.6 : 1.5;
+      const flick = c.flicker ? (Math.sin(tt*26) > 0.15 ? 1 : 0.12) : 1;
+      inten = base*flick;
+    }
+    g.lens.emissiveIntensity = inten*0.8;
+    g.die.emissiveIntensity = inten*1.8;
+    g.glow.opacity = Math.min(0.85, inten*0.26);
+  });
+
+  if(selHelper && selectedComp) selHelper.update();
+
+  renderer.render(scene, camera);
+}
+
+
+/* ============================================================
+   29. 小助教 / 错题本 / 应急处置
+   ============================================================ */
+const TA = {
+  el:null, msg:null, timer:0,
+  init(){ this.el = $('#taBubble'); this.msg = $('#taMsg'); },
+  say(text, opt){
+    opt = opt || {};
+    if(opt.joke && ST.teachMode) return;
+    if(!this.el) this.init();
+    if(!this.el) return;
+    this.msg.textContent = text;
+    this.el.hidden = false;
+    this.el.classList.toggle('bad', opt.mood === 'bad');
+    this.el.classList.remove('pop');
+    void this.el.offsetWidth;
+    this.el.classList.add('pop');
+    clearTimeout(this.timer);
+    this.timer = setTimeout(function(){ if(TA.el) TA.el.classList.remove('pop'); }, 5600);
+  },
+  hide(){ if(this.el) this.el.hidden = true; clearTimeout(this.timer); }
+};
+
+function setTeachMode(on){
+  ST.teachMode = !!on;
+  document.body.classList.toggle('teach', ST.teachMode);
+  const b = $('#btnTeach');
+  if(b) b.classList.toggle('on', ST.teachMode);
+  if(ST.teachMode){ TA.hide(); toast('纯教学模式：关闭所有趣味吐槽',''); }
+  else { toast('趣味反馈已开启',''); TA.say('嘿嘿，我回来了。操作卡住就问我，别硬扛。', {joke:true}); }
+}
+
+const MIST_META = {
+  cold:{t:'虚焊', nk:'虚焊专业户'},
+  tin:{t:'焊锡过量', nk:'锡量慷慨大师'},
+  bridge:{t:'引脚连锡', nk:'连锡制造机'},
+  polar:{t:'极性接反', nk:'反向接线员'},
+  short:{t:'电源短路', nk:'短路艺术家'},
+  burn:{t:'焊盘脱落', nk:'焊盘终结者'},
+  cross:{t:'走线交叉', nk:'布线纠缠者'}
+};
+
+function recordMistake(kind, text){
+  ST.stats.bad++;
+  const m = ST.mistakes.filter(function(x){ return x.kind === kind; })[0];
+  if(m) m.n++;
+  else ST.mistakes.push({ kind:kind, text:text, n:1 });
+  renderMistakes();
+}
+
+function renderMistakes(){
+  const box = $('#mistList');
+  if(!box) return;
+  if(!ST.mistakes.length){
+    box.innerHTML = '<div class="empty">还没有记录，出错后会自动收进来</div>';
+    return;
+  }
+  const list = ST.mistakes.slice().sort(function(a,b){ return b.n - a.n; });
+  const meta = MIST_META[list[0].kind] || { nk:'新手焊工' };
+  box.innerHTML = '<div class="rank">当前称号：' + meta.nk + '</div>' +
+    list.map(function(m){
+      const mm = MIST_META[m.kind] || { t:m.kind };
+      return '<div class="m"><b>' + mm.t + '</b><span>' + m.text + '</span><i>×' + m.n + '</i></div>';
+    }).join('');
+}
+
+/* ---------------- 应急处置 ---------------- */
+const EM = { active:false, cut:false, pin:false, aimed:false, spray:0, need:1.2,
+             pos:new THREE.Vector3(), drill:false };
+
+function emgStage(){
+  if(!EM.cut) return 0;
+  if(!EM.pin) return 1;
+  if(!EM.aimed) return 2;
+  return 3;
+}
+
+function refreshEmgPanel(){
+  const st = emgStage();
+  $$('#emgSteps li').forEach(function(li, i){
+    li.classList.toggle('ok', i < st);
+    li.classList.toggle('cur', i === st);
+  });
+  const tips = [
+    '点底部红色的「断电」按钮，先切断总电源。',
+    '点左侧工具里的「灭火器」，会自动拔掉保险销。',
+    '在 3D 场景里点火焰根部（火苗下方那一小片区域）。',
+    '按住鼠标左键对准根部扫射，约 1.5 秒扑灭。'
+  ];
+  const t = $('#emgTip');
+  if(t) t.textContent = tips[Math.min(st, 3)];
+}
+
+function startEmergency(pos, drill){
+  EM.active = true;
+  EM.cut = false; EM.pin = false; EM.aimed = false; EM.spray = 0;
+  EM.pos.copy(pos);
+  EM.drill = !!drill;
+  ST.emergency = true;
+  ST.frozen = false;
+  fireLight.position.copy(pos); fireLight.position.y = 0.55;
+  fireLightT = 9999;
+  fireEmitAt = pos.clone(); fireEmitT = 0;
+  const p = $('#emgPanel'); if(p) p.hidden = false;
+  const cut = $('#btnCut');
+  if(cut){ cut.disabled = false; cut.classList.add('alarm'); }
+  document.body.classList.add('emergency');
+  setMode('select');
+  refreshEmgPanel();
+  playTone(140,0.45,0.08);
+  TA.say('着火了！先按底部红色的「断电」——带电灭火很危险。', { mood:'bad' });
+  log('应急处置：按「断电 → 拔销 → 对准根部 → 扫射」处置','bad');
+  setView('bench');
+}
+
+function cutPower(){
+  const wasOn = ST.powered;
+  ST.powered = false;
+  setLeds(0);
+  const b = $('#btnCut');
+  if(b){ b.disabled = true; b.classList.remove('alarm'); }
+  updateStatus();
+  if(EM.active && !EM.cut){
+    EM.cut = true;
+    refreshEmgPanel();
+    log('已切断总电源','ok');
+    playTone(300,0.08,0.04);
+    TA.say('电源断了。现在拿左侧的「灭火器」，先拔保险销。');
+    evaluate();
+    return;
+  }
+  if(wasOn){ toast('已断电','ok'); }
+  else { toast('当前没有通电',''); }
+}
+
+function extinguisherPick(){
+  if(!EM.active){
+    toast('现在没有火情','');
+    TA.say('没火的时候灭火器就是块铁，先放回去吧。', { joke:true });
+    return;
+  }
+  if(!EM.cut){
+    toast('请先切断电源','bad');
+    TA.say('先断电！带电灭火，人比火危险。', { mood:'bad' });
+    return;
+  }
+  EM.pin = true;
+  refreshEmgPanel();
+  log('已拔掉灭火器保险销','');
+  toast('保险销已拔，去对准火焰根部','ok');
+  TA.say('销拔了。把喷嘴对准火焰根部 —— 在 3D 里点火苗下方那一点。');
+  setMode('ext');
+  evaluate();
+}
+
+function extGroundPoint(e){
+  const p = pickBoard(e);
+  return p || null;
+}
+
+function extClick(e){
+  const hp = extGroundPoint(e);
+  if(!hp) return;
+  const d = Math.hypot(hp.x - EM.pos.x, hp.z - EM.pos.z);
+  if(d < 1.6){
+    EM.aimed = true;
+    refreshEmgPanel();
+    toast('对准了火焰根部，按住鼠标扫射','ok');
+    TA.say('对，就是这个位置。按住左键别松手，左右扫。');
+    evaluate();
+  } else {
+    toast('没喷到火焰根部','warn');
+    TA.say('喷火苗尖没用啊，火的根在下面 —— 往中间、往下一点。', { joke:true });
+  }
+}
+
+let sprayFoamT = 0;
+
+function updateSpray(dt){
+  if(!EM.active || !EM.aimed) return;
+  if(!ST.dragging || ST.dragging.type !== 'spray') return;
+  EM.spray += dt;
+  const need = EM.need;
+  sprayFoamT -= dt;
+  if(sprayFoamT <= 0){
+    sprayFoamT = 0.045;
+    const dir = new THREE.Vector3().subVectors(camera.position, EM.pos).normalize();
+    const nozzle = EM.pos.clone().addScaledVector(dir, 1.15);
+    nozzle.y = 0.55;
+    spawnFoam(nozzle);
+    spawnFoam(nozzle.clone().add(new THREE.Vector3(rnd(-0.25,0.25), 0, rnd(-0.25,0.25))));
+  }
+  const tip = $('#emgTip');
+  if(tip){
+    const pct = Math.min(100, Math.round(EM.spray / need * 100));
+    tip.textContent = '正在扫射…… ' + pct + '%（按住左键别松，也可以左右晃）';
+  }
+  if(EM.spray >= need) finishEmergency();
+}
+
+function spawnFoam(pos){
+  if(particles.length > 128) return;
+  spawnParticle(new THREE.Vector3(pos.x + rnd(-0.4,0.4), 0.3, pos.z + rnd(-0.4,0.4)), {
+    color:0xdfe9ef, size:rnd(0.26,0.52), opacity:0.72, ttl:rnd(0.32,0.62),
+    vy:rnd(0.2,0.6), vx:rnd(-0.55,0.55), vz:rnd(-0.55,0.55), grow:1.9
+  });
+}
+
+function addScorch(pos){
+  const m = new THREE.Mesh(
+    new THREE.CircleGeometry(0.95, 26),
+    new THREE.MeshBasicMaterial({ color:0x120b06, transparent:true, opacity:0.72, depthWrite:false })
+  );
+  m.rotation.x = -Math.PI/2;
+  m.position.set(pos.x, 0.062, pos.z);
+  boardGroup.add(m);
+  ST.scorch = ST.scorch || [];
+  ST.scorch.push(m);
+}
+
+function clearScorch(){
+  (ST.scorch || []).forEach(function(m){
+    boardGroup.remove(m);
+    if(m.geometry) m.geometry.dispose();
+  });
+  ST.scorch = [];
+}
+
+function finishEmergency(){
+  if(!EM.active) return;
+  const pos = EM.pos.clone();
+  const wasDrill = EM.drill;
+  EM.active = false;
+  EM.spray = 1;
+  ST.emergency = false;
+  fireLightT = 0;
+  fireLight.intensity = 0;
+  fireEmitAt = null;
+  for(let i = particles.length - 1; i >= 0; i--){
+    if(particles[i].fire){
+      scene.remove(particles[i].sprite);
+      particles[i].sprite.material.dispose();
+      particles.splice(i, 1);
+    }
+  }
+  addScorch(pos);
+  const p2 = $('#emgPanel'); if(p2) p2.hidden = true;
+  document.body.classList.remove('emergency');
+  const b = $('#btnCut'); if(b){ b.disabled = true; b.classList.remove('alarm'); }
+  setMode('select');
+  log('火情已扑灭，现场残留烧焦痕迹','ok');
+  playTone(680,0.1,0.05);
+  if(wasDrill) ST.drillDone = true;
+  evaluate();
+  if(!wasDrill) showEmergencyResult();
+}
+
+function showEmergencyResult(){
+  ST.frozen = true;
+  const ov = $('#overlay');
+  ov.innerHTML =
+    '<div class="card win">' +
+      '<span class="tag">SAFE · 火情已处置</span>' +
+      '<h3>火灭了，实验室保住了</h3>' +
+      '<p class="lede">完整顺序是：切断电源 → 拔保险销 → 对准火焰根部 → 按住扫射。任何一步跳过去，火都更难灭。</p>' +
+      '<div class="joke"><b>小助教：</b>呼，好险。下次别让正负极直接贴贴了，铜箔可扛不住。</div>' +
+      '<dl><div><dt>复盘</dt><dd>起火源于电源正极与负极之间一条几乎没有电阻的通路。正确做法是让电流必须经过限流元件，绝不能让正负极裸连。</dd></div></dl>' +
+      '<div class="row">' +
+        '<button class="ghost" id="emgAgain">复位本关</button>' +
+        '<button class="primary" id="emgGo">继续排查</button>' +
+      '</div>' +
+    '</div>';
+  ov.classList.add('on');
+  $('#emgAgain').addEventListener('click', function(){ closeOverlay(); ST.frozen = false; loadLevel(ST.levelIndex); });
+  $('#emgGo').addEventListener('click', function(){ closeOverlay(); ST.frozen = false; refreshHud(); updateGuide(); evaluate(); });
+}
+
+function startDrill(){
+  if(EM.active) return;
+  const p = new THREE.Vector3(3.4, 0, -3.0);
+  startEmergency(p, true);
+  spawnFire(p, 18);
+  spawnSmoke(p, 10, 1.1);
+  ST.stats.shocks++;
+  TA.say('演练开始：桌面起了一小片火。照右侧四步走，第一步是断电。', { mood:'bad' });
+}
+
+function stepEnter(){
+  const lv = LEVELS[ST.levelIndex];
+  if(!lv || !lv.steps || !lv.steps.length) return;
+  const st = lv.steps[ST.step];
+  const key = ST.levelIndex + ':' + ST.step;
+  if(st && st.enter && ST._entered !== key){
+    ST._entered = key;
+    try{ st.enter(); }catch(err){ console.warn(err); }
+  }
+}
+
+function titleFor(){
+  const bad = ST.stats.bad, fires = ST.stats.shocks;
+  if(bad === 0 && ST.stats.good >= 2) return '零失误 · 电子焊神预备役';
+  if(fires >= 2) return '实验室惊险体验官';
+  const top = ST.mistakes.slice().sort(function(a,b){ return b.n - a.n; })[0];
+  if(top && top.n >= 2) return (MIST_META[top.kind] || {}).nk || '稳扎稳打 · 合格焊工';
+  return '稳扎稳打 · 合格焊工';
+}
+
+function starsFor(){
+  const n = ST.stats.shocks >= 2 ? 1 : (ST.stats.shocks === 1 ? 2 : 3);
+  return '★'.repeat(n) + '☆'.repeat(3 - n);
+}
+
+function quizHtml(lv){
+  const q = lv.quiz;
+  if(!q) return '';
+  const opts = q.a.map(function(t, i){
+    return '<button class="opt" data-i="' + i + '">' + String.fromCharCode(65+i) + '. ' + t + '</button>';
+  }).join('');
+  return '<div class="quiz" data-k="' + (q.k||0) + '">' +
+      '<div class="q">随堂小测：' + q.q + '</div>' + opts +
+      '<div class="why" style="display:none"></div>' +
+    '</div>';
+}
+
+function bindQuiz(lv){
+  const box = document.querySelector('.quiz');
+  if(!box || !lv.quiz) return;
+  const right = parseInt(box.dataset.k, 10) || 0;
+  const why = box.querySelector('.why');
+  $$('.quiz .opt').forEach(function(b){
+    b.addEventListener('click', function(){
+      const i = parseInt(b.dataset.i, 10);
+      if(i === right){
+        b.classList.add('right');
+        why.textContent = '答对了。' + (lv.quiz.why || '');
+        TA.say('这题答得漂亮，记住这个结论。', { joke:true });
+        playTone(880,0.08,0.04);
+      } else {
+        b.classList.add('wrong');
+        why.textContent = '再想想：正确答案是 ' + String.fromCharCode(65+right) + '。' + (lv.quiz.why || '');
+        TA.say('错一点点，不影响你继续。答案是 ' + String.fromCharCode(65+right) + '。', { joke:true });
+        playTone(200,0.12,0.05);
+      }
+      why.style.display = 'block';
+    });
+  });
+}
+
+/* ============================================================
+   29. 启动
+   ============================================================ */
+function init(){
+  ST.doneLevels = {};
+  TA.init();
+  renderMistakes();
+  renderLib();
+  renderTools();
+  resize();
+  loadLevel(0);
+  applyCamera();
+  renderer.render(scene, camera);
+  loop();
+  log('虚拟工位已就绪：选择关卡开始实验','');
+}
+
+window.__lab = {
+  ST:ST, LEVELS:LEVELS, loadLevel:loadLevel, addComponent:addComponent, addTrace:addTrace,
+  makeNodeFromPad:makeNodeFromPad, compOf:compOf, padOfRole:padOfRole, boardPad:boardPad,
+  removeTrace:removeTrace, runPowerTest:runPowerTest, evaluate:evaluate, updateJointVisual:updateJointVisual,
+  startSolder:startSolder, updateSolder:updateSolder, endSolder:endSolder,
+  startSolder:startSolder, updateSolder:updateSolder, endSolder:endSolder,
+  startSolder:startSolder, updateSolder:updateSolder, endSolder:endSolder,
+  startSolder:startSolder, updateSolder:updateSolder, endSolder:endSolder,
+  startSolder:startSolder, updateSolder:updateSolder, endSolder:endSolder,
+  startSolder:startSolder, updateSolder:updateSolder, endSolder:endSolder,
+  startSolder:startSolder, updateSolder:updateSolder, endSolder:endSolder,
+  powerNode:function(id){ const pp = boardPad(id); return {id:pp.id, pos:pp.world.clone(), pad:pp}; },
+  buildNet:buildNet, getCrossings:function(){ return crossings.slice(); },
+  showWin:showWin, showEmergencyResult:showEmergencyResult,
+  camera:camera, updateSpray:updateSpray, extClick:extClick, spawnFoam:spawnFoam,
+  TA:TA, EM:EM, startDrill:startDrill, cutPower:cutPower, extinguisherPick:extinguisherPick,
+  finishEmergency:finishEmergency, setTeachMode:setTeachMode, recordMistake:recordMistake,
+  setMode:setMode, findShortTrace:findShortTrace, refreshEmgPanel:refreshEmgPanel,
+  requiredLinks:requiredLinks, hasTraceBetween:hasTraceBetween,
+  sold:function(pad, amt){ pad.joint.q = 'good'; pad.joint.solder = amt || 0.75; pad.joint.peak = 0.9; updateJointVisual(pad); }
+};
+
+init();
+})();
+</script>
+</body>
+</html>
